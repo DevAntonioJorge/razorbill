@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>razorbill Spike 4 — CodeMirror 6 Editor</title>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span class="badge">SPIKE 4 · THROWAWAY</span>
+          <h1>Vault de Exemplo</h1>
+        </div>
+        <section>
+          <h2>Notas</h2>
+          <ul id="note-list" class="nav-list"></ul>
+        </section>
+        <section>
+          <h2>Backlinks</h2>
+          <ul id="backlink-list" class="nav-list"></ul>
+        </section>
+        <section>
+          <h2>Tags</h2>
+          <div id="tag-list" class="tag-cloud"></div>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div class="note-meta">
+            <span id="active-note-path" class="note-path"></span>
+            <span id="save-indicator" class="meta-pill">em memória</span>
+          </div>
+          <div class="diagnostics" aria-live="polite">
+            <span id="diag-cursor" class="diag-item">Ln 1, Col 1</span>
+            <span id="diag-ime" class="diag-item">IME: 0</span>
+            <span id="diag-paint" class="diag-item">input: —</span>
+            <button id="toggle-raw" type="button" class="btn-ghost">Markdown bruto</button>
+          </div>
+        </header>
+
+        <div id="editor-stage" class="editor-stage mode-live">
+          <section class="pane pane-editor" aria-label="Editor Markdown">
+            <div id="cm-host" class="cm-host"></div>
+          </section>
+          <section id="preview-pane" class="pane pane-preview" aria-label="Preview renderizado">
+            <div id="preview-content" class="preview-body"></div>
+          </section>
+        </div>
+
+        <details id="raw-drawer" class="raw-drawer">
+          <summary>Estado exato do Markdown (fonte da verdade)</summary>
+          <pre id="raw-output"></pre>
+        </details>
+      </main>
+    </div>
+
+    <nav class="mode-switcher" aria-label="Modo do editor">
+      <button id="mode-prev" type="button" aria-label="Modo anterior">←</button>
+      <button type="button" data-mode="live" class="mode-btn">Live Preview</button>
+      <button type="button" data-mode="split" class="mode-btn">Source + Preview</button>
+      <button type="button" data-mode="source" class="mode-btn">Source Only</button>
+      <button id="mode-next" type="button" aria-label="Próximo modo">→</button>
+    </nav>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
