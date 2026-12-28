@@ -20,7 +20,12 @@ const store = createVaultStore({
   clock: { nowMs: () => Date.now() },
 });
 
-void store.getState().loadVault();
+store
+  .getState()
+  .loadVault()
+  .catch((error: unknown) => {
+    console.error("Failed to load razorbill web vault:", error);
+  });
 
 const container = document.getElementById("root");
 if (!container) {

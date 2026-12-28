@@ -64,6 +64,8 @@ describe("electron-helpers", () => {
     expect(isAllowedNavigationUrl("not-a-url", appUrl, null)).toBe(false);
 
     expect(buildDesktopCsp(null)).toContain("script-src 'self'");
+    expect(buildDesktopCsp(null)).toContain("frame-ancestors 'none'");
+    expect(buildDesktopCsp(null, { forMeta: true })).not.toContain("frame-ancestors");
     expect(buildDesktopCsp("http://127.0.0.1:5174")).toContain("ws://127.0.0.1:5174");
   });
 

@@ -111,6 +111,55 @@ describe("browser-storage", () => {
     expect(await metaCorrupt.getDeviceState()).toBeNull();
     expect(await metaCorrupt.listNoteMeta()).toEqual([]);
 
+    let failWrites = false;
+    const map = new Map<string, string>();
+    const flakyStorage: StorageLike = {
+      getItem: (key) => map.get(key) ?? null,
+      setItem: (key, value) => {
+        if (failWrites) {
+          throw new Error("quota exceeded");
+        }
+        map.set(key, value);
+      },
+    };
+    const metaFlaky = new BrowserMetaStore({ storage: flakyStorage });
+    await metaFlaky.saveDeviceState({
+      serverUrl: "http://127.0.0.1:8787",
+      deviceId: "before-fail",
+      lastCursor: 1,
+    });
+    await metaFlaky.saveNoteMeta({
+      noteId: "keep-me",
+      path: "Keep.md",
+      lastSyncedRev: 1,
+      lastSyncedHash: "h1",
+      lastLocalHash: "h1",
+      deleted: false,
+      baseSnapshot: "ok",
+    });
+    failWrites = true;
+    await expect(
+      metaFlaky.saveDeviceState({
+        serverUrl: "http://127.0.0.1:8787",
+        deviceId: "after-fail",
+        lastCursor: 2,
+      }),
+    ).rejects.toThrow("quota exceeded");
+    await expect(
+      metaFlaky.saveNoteMeta({
+        noteId: "new-fail",
+        path: "Fail.md",
+        lastSyncedRev: 1,
+        lastSyncedHash: "h2",
+        lastLocalHash: "h2",
+        deleted: false,
+        baseSnapshot: "no",
+      }),
+    ).rejects.toThrow("quota exceeded");
+    await expect(metaFlaky.deleteNoteMeta("keep-me")).rejects.toThrow("quota exceeded");
+    expect((await metaFlaky.getDeviceState())?.deviceId).toBe("before-fail");
+    expect((await metaFlaky.listNoteMeta()).map((n) => n.noteId)).toEqual(["keep-me"]);
+
     const metaNull = new BrowserMetaStore({ storage: null });
     await metaNull.saveDeviceState({
       serverUrl: "http://127.0.0.1:8787",

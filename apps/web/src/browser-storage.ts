@@ -407,8 +407,9 @@ export class BrowserMetaStore implements MetaStore {
 
   saveDeviceState(state: DeviceState): Promise<void> {
     return this.#enqueue(async () => {
+      const notes = await this.#inner.listNoteMeta();
+      this.#persistPayload({ deviceState: state, notes });
       await this.#inner.saveDeviceState(state);
-      await this.#persist();
     });
   }
 
@@ -424,27 +425,32 @@ export class BrowserMetaStore implements MetaStore {
 
   saveNoteMeta(meta: NoteMeta): Promise<void> {
     return this.#enqueue(async () => {
+      const [deviceState, existing] = await Promise.all([
+        this.#inner.getDeviceState(),
+        this.#inner.listNoteMeta(),
+      ]);
+      const notes = [...existing.filter((item) => item.noteId !== meta.noteId), meta];
+      this.#persistPayload({ deviceState, notes });
       await this.#inner.saveNoteMeta(meta);
-      await this.#persist();
     });
   }
 
   deleteNoteMeta(noteId: NoteId): Promise<void> {
     return this.#enqueue(async () => {
+      const [deviceState, existing] = await Promise.all([
+        this.#inner.getDeviceState(),
+        this.#inner.listNoteMeta(),
+      ]);
+      const notes = existing.filter((item) => item.noteId !== noteId);
+      this.#persistPayload({ deviceState, notes });
       await this.#inner.deleteNoteMeta(noteId);
-      await this.#persist();
     });
   }
 
-  async #persist(): Promise<void> {
+  #persistPayload(payload: SerializedMeta): void {
     if (!this.#storage) {
       return;
     }
-    const [deviceState, notes] = await Promise.all([
-      this.#inner.getDeviceState(),
-      this.#inner.listNoteMeta(),
-    ]);
-    const payload: SerializedMeta = { deviceState, notes };
     const outcome = tryPersist(this.#storage, this.#storageKey, payload);
     if (!outcome.ok) {
       throw outcome.error instanceof Error

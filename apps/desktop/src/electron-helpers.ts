@@ -60,10 +60,13 @@ export const isAllowedNavigationUrl = (
   }
 };
 
-export const buildDesktopCsp = (devOrigin: string | null): string => {
+export const buildDesktopCsp = (
+  devOrigin: string | null,
+  options?: { readonly forMeta?: boolean | undefined },
+): string => {
   const scriptSrc = devOrigin ? "'self' 'unsafe-inline'" : "'self'";
   const devWsOrigin = devOrigin ? ` ${devOrigin.replace(/^http:/, "ws:")}` : "";
-  return [
+  const directives = [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
@@ -72,8 +75,11 @@ export const buildDesktopCsp = (devOrigin: string | null): string => {
     `connect-src 'self' http: https:${devWsOrigin}`,
     "object-src 'none'",
     "base-uri 'self'",
-    "frame-ancestors 'none'",
-  ].join("; ");
+  ];
+  if (!options?.forMeta) {
+    directives.push("frame-ancestors 'none'");
+  }
+  return directives.join("; ");
 };
 
 export const readLastVaultPath = async (configPath: string): Promise<string | null> => {

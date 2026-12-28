@@ -95,7 +95,7 @@ try {
   shutdown(1);
 }
 
-electronProcess = spawn(ELECTRON_BIN, ["dist-electron/main.cjs"], {
+electronProcess = spawn(ELECTRON_BIN, ["."], {
   stdio: "inherit",
   detached: process.platform !== "win32",
   env: {

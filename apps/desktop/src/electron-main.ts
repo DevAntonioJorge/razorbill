@@ -10,6 +10,7 @@ import {
   isAllowedNavigationUrl,
   readLastVaultPath,
   resolveDevServerUrl,
+  type VaultSessionManager,
 } from "./electron-helpers.ts";
 import { IPC_CHANNELS } from "./ipc-contract.ts";
 import {
@@ -17,6 +18,7 @@ import {
   createDesktopSession,
   createMainWindowOptions,
   registerDesktopIpcHandlers,
+  type DesktopSession,
 } from "./main.ts";
 
 const LAST_VAULT_FILENAME = "last-vault.json";
@@ -32,29 +34,23 @@ const getAppPaths = () => {
   };
 };
 
-const sessionManager = createVaultSessionManager({
-  userDataDir: "",
-  configPath: "",
-  createSession: createDesktopSession,
-  onChanges: (events) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      broadcastVaultChanges(mainWindow.webContents, events);
-    }
-  },
-});
-
-let activeManager = sessionManager;
+let activeManager: VaultSessionManager<DesktopSession> | null = null;
 
 const configureSessionSecurity = (devOrigin: string | null): void => {
-  const cspHeader = buildDesktopCsp(devOrigin);
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        "Content-Security-Policy": [cspHeader],
+  if (devOrigin) {
+    const cspHeader = buildDesktopCsp(devOrigin);
+    session.defaultSession.webRequest.onHeadersReceived(
+      { urls: [`${devOrigin}/*`] },
+      (details, callback) => {
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            "Content-Security-Policy": [cspHeader],
+          },
+        });
       },
-    });
-  });
+    );
+  }
 
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
     callback(false);
@@ -121,7 +117,10 @@ const bootstrap = async (): Promise<void> => {
   const devUrl = resolveDevServerUrl(process.env.RAZORBILL_DEV_SERVER_URL, app.isPackaged);
   configureSessionSecurity(devUrl ? devUrl.origin : null);
 
-  ipcMain.handle(IPC_CHANNELS.sessionGetActiveVault, async () => activeManager.getActiveVault());
+  ipcMain.handle(
+    IPC_CHANNELS.sessionGetActiveVault,
+    async () => activeManager?.getActiveVault() ?? null,
+  );
 
   registerDesktopIpcHandlers(
     ipcMain,
@@ -138,16 +137,18 @@ const bootstrap = async (): Promise<void> => {
       },
     },
     {
-      getFs: () => activeManager.getActiveSession()?.fs ?? null,
-      getMeta: () => activeManager.getActiveSession()?.meta ?? null,
+      getFs: () => activeManager?.getActiveSession()?.fs ?? null,
+      getMeta: () => activeManager?.getActiveSession()?.meta ?? null,
       onVaultSelected: async (vaultRoot) => {
-        await activeManager.openVault(vaultRoot);
+        if (activeManager) {
+          await activeManager.openVault(vaultRoot);
+        }
       },
     },
   );
 
   const previousVault = await readLastVaultPath(lastVaultConfigPath);
-  if (previousVault) {
+  if (previousVault && activeManager) {
     try {
       await activeManager.openVault(previousVault);
     } catch (_error) {
@@ -165,7 +166,7 @@ const bootstrap = async (): Promise<void> => {
 };
 
 app.on("before-quit", () => {
-  activeManager.stop();
+  activeManager?.stop();
 });
 
 app.on("window-all-closed", () => {
