@@ -1,27 +1,53 @@
+import { runCli, type CliOptions } from "./cli.ts";
+import { generateDeviceToken, sha256Hex, type GeneratedDeviceToken } from "./crypto.ts";
+import {
+  createSyncDatabase,
+  SCHEMA_VERSION,
+  type CreatedDeviceToken,
+  type DeleteNoteOutcome,
+  type DeleteNoteParams,
+  type DeviceRecord,
+  type GetChangesParams,
+  type PutNoteOutcome,
+  type PutNoteParams,
+  type SyncDatabase,
+  type SyncDatabaseOptions,
+} from "./db.ts";
 import { handleHealth } from "./health.ts";
+import {
+  createSyncHandler,
+  createSyncServer,
+  type SyncServerInstance,
+  type SyncServerOptions,
+} from "./server.ts";
 
-export { handleHealth };
+export {
+  createSyncDatabase,
+  createSyncHandler,
+  createSyncServer,
+  generateDeviceToken,
+  handleHealth,
+  runCli,
+  SCHEMA_VERSION,
+  sha256Hex,
+  type CliOptions,
+  type CreatedDeviceToken,
+  type DeleteNoteOutcome,
+  type DeleteNoteParams,
+  type DeviceRecord,
+  type GeneratedDeviceToken,
+  type GetChangesParams,
+  type PutNoteOutcome,
+  type PutNoteParams,
+  type SyncDatabase,
+  type SyncDatabaseOptions,
+  type SyncServerInstance,
+  type SyncServerOptions,
+};
 
 if (import.meta.main) {
-  const port = Number(Bun.env.RAZORBILL_PORT ?? "8787");
-  const hostname = Bun.env.RAZORBILL_HOST ?? "127.0.0.1";
-
-  const server = Bun.serve({
-    hostname,
-    port,
-    fetch(req) {
-      const url = new URL(req.url);
-      if (req.method === "GET" && url.pathname === "/health") {
-        return handleHealth("pending");
-      }
-      return Response.json({ error: "not_found" }, { status: 404 });
-    },
-  });
-
-  const shutdown = () => {
-    void server.stop(true);
-  };
-
-  process.once("SIGINT", shutdown);
-  process.once("SIGTERM", shutdown);
+  const exitCode = await runCli(Bun.argv.slice(2));
+  if (exitCode !== 0) {
+    process.exitCode = exitCode;
+  }
 }

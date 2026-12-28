@@ -11,6 +11,7 @@
     "@razorbill/protocol": "workspace:*"
   },
   "devDependencies": {
+    "@razorbill/core": "workspace:*",
     "@types/bun": "catalog:"
   }
 }

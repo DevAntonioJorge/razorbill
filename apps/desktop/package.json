@@ -5,6 +5,11 @@
   "type": "module",
   "dependencies": {
     "@razorbill/core": "workspace:*",
-    "@razorbill/ui": "workspace:*"
+    "@razorbill/protocol": "workspace:*",
+    "@razorbill/ui": "workspace:*",
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:"
   }
 }
