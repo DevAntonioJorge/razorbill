@@ -3,13 +3,27 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "build": "bun run build:renderer && bun run build:electron",
+    "build:electron": "bun build --target=node --format=cjs --external=electron src/electron-main.ts --outfile dist-electron/main.cjs && bun build --target=node --format=cjs --external=electron src/electron-preload.ts --outfile dist-electron/preload.cjs",
+    "build:renderer": "vp build",
+    "dev": "node scripts/dev.mjs",
+    "start": "bun run build && electron dist-electron/main.cjs"
+  },
   "dependencies": {
     "@razorbill/core": "workspace:*",
     "@razorbill/protocol": "workspace:*",
     "@razorbill/ui": "workspace:*",
-    "react": "catalog:"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@types/react": "catalog:"
+    "@tailwindcss/vite": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "electron": "^45.8.2",
+    "tailwindcss": "catalog:"
   }
 }
