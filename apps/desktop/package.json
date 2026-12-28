@@ -9,7 +9,7 @@
     "build:electron": "bun build --target=node --format=cjs --external=electron src/electron-main.ts --outfile dist-electron/main.cjs && bun build --target=node --format=cjs --external=electron src/electron-preload.ts --outfile dist-electron/preload.cjs",
     "build:renderer": "vp build",
     "dev": "node scripts/dev.mjs",
-    "start": "bun run build && electron ."
+    "start": "bun run build && node scripts/start.mjs"
   },
   "dependencies": {
     "@razorbill/core": "workspace:*",

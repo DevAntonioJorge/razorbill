@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source "../../";
+@source "../../../editor/src";
 @import "./tokens.css";
 
 @theme inline {

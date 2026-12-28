@@ -1,14 +1,19 @@
 import { spawn, spawnSync } from "node:child_process";
-import path from "node:path";
+import { createRequire } from "node:module";
 import process from "node:process";
 
+const require = createRequire(import.meta.url);
 const DEV_SERVER_URL = "http://127.0.0.1:5174";
 const READY_TIMEOUT_MS = 30_000;
-const ELECTRON_BIN = path.resolve(
-  "node_modules",
-  ".bin",
-  process.platform === "win32" ? "electron.cmd" : "electron",
-);
+const IS_WINDOWS = process.platform === "win32";
+
+const resolveElectronExecutable = () => {
+  const electronPath = require("electron");
+  if (typeof electronPath !== "string" || electronPath.length === 0) {
+    throw new Error("Could not resolve Electron executable path");
+  }
+  return electronPath;
+};
 
 const waitForServer = async (url, timeoutMs, isAborted) => {
   const deadline = Date.now() + timeoutMs;
@@ -33,6 +38,7 @@ const waitForServer = async (url, timeoutMs, isAborted) => {
 
 const buildResult = spawnSync("bun", ["run", "build:electron"], {
   stdio: "inherit",
+  shell: IS_WINDOWS,
 });
 if (buildResult.status !== 0) {
   process.exit(buildResult.status ?? 1);
@@ -47,10 +53,10 @@ const killTree = (child) => {
     return;
   }
   try {
-    if (process.platform !== "win32") {
-      process.kill(-child.pid, "SIGTERM");
+    if (IS_WINDOWS) {
+      spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
     } else {
-      child.kill("SIGTERM");
+      process.kill(-child.pid, "SIGTERM");
     }
   } catch (_error) {
     // Child process already exited.
@@ -59,7 +65,8 @@ const killTree = (child) => {
 
 const viteProcess = spawn("vp", ["dev"], {
   stdio: "inherit",
-  detached: process.platform !== "win32",
+  shell: IS_WINDOWS,
+  detached: !IS_WINDOWS,
 });
 
 const shutdown = (code = 0) => {
@@ -95,9 +102,17 @@ try {
   shutdown(1);
 }
 
-electronProcess = spawn(ELECTRON_BIN, ["."], {
+let electronBin;
+try {
+  electronBin = resolveElectronExecutable();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  shutdown(1);
+}
+
+electronProcess = spawn(electronBin, ["."], {
   stdio: "inherit",
-  detached: process.platform !== "win32",
+  detached: !IS_WINDOWS,
   env: {
     ...process.env,
     RAZORBILL_DEV_SERVER_URL: DEV_SERVER_URL,
