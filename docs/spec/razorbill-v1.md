@@ -1,7 +1,7 @@
 # Technical Spec: razorbill v1
 
 > **Status:** Draft for review (ready to break down into GitHub Issues after confirmation)
-> **Sources:** [PRD razorbill v1](../prd/razorbill-v1.md) · [GLOSSARY](../../GLOSSARY.md) · ADRs [0001](../adr/0001-markdown-files-as-source-of-truth.md), [0002](../adr/0002-electron-and-capacitor-shells.md), [0003](../adr/0003-revision-hash-sync-with-client-3way-merge.md), [0004](../adr/0004-self-hosted-bun-single-user-sync-server.md)
+> **Sources:** [PRD razorbill v1](../prd/razorbill-v1.md) · [GLOSSARY](../../GLOSSARY.md) · ADRs [0001](../adr/0001-markdown-files-as-source-of-truth.md), [0002](../adr/0002-electron-and-capacitor-shells.md), [0003](../adr/0003-revision-hash-sync-with-client-3way-merge.md), [0004](../adr/0004-self-hosted-bun-single-user-sync-server.md), [0005](../adr/0005-toolchain-vite-plus-bun-and-architecture-conventions.md)
 > **Empirical evidence:** branch `spike/v1-validation` (commit `9e98260`, throwaway outside `main`)
 
 ---
@@ -27,7 +27,7 @@
 
 ## 2. Module Architecture and Boundaries
 
-pnpm monorepo in TypeScript (suggested layout):
+Bun + Vite+ (`vp`) monorepo in TypeScript (see [ADR-0005](../adr/0005-toolchain-vite-plus-bun-and-architecture-conventions.md)):
 
 ```text
 packages/

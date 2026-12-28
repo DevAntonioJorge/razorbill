@@ -1,0 +1,10 @@
+{
+  "name": "@razorbill/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@razorbill/core": "workspace:*",
+    "@razorbill/ui": "workspace:*"
+  }
+}

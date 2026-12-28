@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-electron/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+.DS_Store
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/sync-server/razorbill-sync
