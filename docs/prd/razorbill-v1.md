@@ -1,67 +1,67 @@
 # PRD: razorbill v1
 
-## Problema
+## Problem
 
-O usuário precisa de um editor de notas Markdown no estilo Obsidian que funcione de forma confiável tanto no desktop quanto no Android, sem depender de serviços proprietários de sincronização e mantendo portabilidade real dos arquivos no desktop. Ao mesmo tempo, o projeto cumpre papel de portfólio técnico, exigindo decisões arquiteturais genuínas — em especial um motor de sincronização próprio — em vez de apenas empacotar serviços de terceiros.
+The user needs an Obsidian-style Markdown note editor that works reliably on both desktop and Android, without relying on proprietary sync services and while preserving real file portability on desktop. At the same time, the project serves as a technical portfolio piece, requiring genuine architectural decisions — especially a custom sync engine — rather than simply wrapping third-party services.
 
-## Público-Alvo e Objetivos
+## Audience and Goals
 
-- **Uso pessoal (primário)**: uso diário no desktop e no Android para captura, organização e consulta de notas Markdown com sincronização confiável mesmo após períodos offline.
-- **Portfólio técnico**: demonstrar arquitetura local-first em TypeScript de ponta a ponta, separação limpa entre domínio e plataformas, protocolo de sincronização próprio com resolução determinística de conflitos e implantação self-hosted enxuta.
+- **Personal use (primary)**: daily use on desktop and Android for capturing, organizing, and consulting Markdown notes with reliable synchronization even after offline periods.
+- **Technical portfolio**: demonstrate end-to-end TypeScript local-first architecture, clean separation between domain and platforms, a custom sync protocol with deterministic conflict resolution, and lean self-hosted deployment.
 
-### Critérios de Sucesso
+### Success Criteria
 
-- Criar, editar, renomear, mover e excluir **Notas** no desktop e no Android com sincronização incremental consistente entre os dois **Dispositivos**.
-- Abrir e editar **Notas** do **Vault** no desktop com ferramentas externas (ex.: editor de texto, Git, terminal) sem corromper dados ou perder alterações após sincronizar.
-- Nenhuma perda silenciosa de dados em cenários de edição offline concorrente (alterações conflitantes geram merge limpo ou **Cópia de Conflito**).
-- Navegar entre **Notas** usando **Wikilinks**, consultar **Backlinks**, filtrar por **Tags** e encontrar conteúdo rapidamente via busca local.
-- Subir o servidor de sincronização self-hosted de forma simples, como instância single-user autenticada por **Tokens de Dispositivo**.
+- Create, edit, rename, move, and delete **Notes** on desktop and Android with consistent incremental synchronization between both **Devices**.
+- Open and edit **Notes** from the **Vault** on desktop with external tools (e.g., text editor, Git, terminal) without corrupting data or losing changes after syncing.
+- Zero silent data loss in concurrent offline editing scenarios (conflicting changes produce a clean merge or a **Conflict Copy**).
+- Navigate between **Notes** using **Wikilinks**, inspect **Backlinks**, filter by **Tags**, and find content quickly via local search.
+- Spin up the self-hosted sync server simply as a single-user instance authenticated by **Device Tokens**.
 
-## Escopo (In Scope — v1)
+## Scope (In Scope — v1)
 
-- **Gerenciamento de Vault e Notas**: hierarquia de pastas, criação, leitura, edição, renomeação, movimentação e exclusão (com **Tombstones**) de **Notas** `.md`.
-- **Editor Markdown**: edição e leitura confortáveis de Markdown em desktop e Android.
-- **Organização e navegação estilo Obsidian**:
-  - **Wikilinks** (`[[Nota]]`) com navegação direta e tratamento em renomeações dentro do app.
-  - **Backlinks** derivados automaticamente das referências existentes no **Vault**.
-  - **Tags** para classificação e filtro transversal às pastas.
-  - Busca rápida por título e conteúdo.
-- **Sincronização própria entre desktop e Android**:
-  - Servidor próprio self-hosted para um único usuário (**single-user**) com autenticação por **Token de Dispositivo** revogável.
-  - Funcionamento offline-first com sincronização incremental por **Revisão** e detecção de conflitos baseada em hash e **Base Snapshot**.
-  - Entrega inicial de resolução de conflitos com LWW + **Cópia de Conflito**, evoluindo para 3-way merge no cliente sobre o mesmo protocolo de **Revisão**.
-- **Portabilidade por plataforma**:
-  - No desktop: **Notas** armazenadas como arquivos `.md` reais em pasta escolhida pelo usuário, editáveis externamente.
-  - No Android: **Notas** armazenadas como arquivos `.md` reais na pasta privada do aplicativo (sem acesso externo direto).
+- **Vault and Note management**: folder hierarchy, creating, reading, editing, renaming, moving, and deleting (with **Tombstones**) `.md` **Notes**.
+- **Markdown editor**: comfortable Markdown editing and reading on desktop and Android.
+- **Obsidian-style organization and navigation**:
+  - **Wikilinks** (`[[Note]]`) with direct navigation and updates on in-app renames.
+  - **Backlinks** automatically derived from existing references in the **Vault**.
+  - **Tags** for classification and filtering across folders.
+  - Quick search by title and content.
+- **Custom sync between desktop and Android**:
+  - Self-hosted single-user sync server with revocable **Device Token** authentication.
+  - Offline-first operation with incremental sync by **Revision** and conflict detection based on hash and **Base Snapshot**.
+  - Initial conflict resolution delivering LWW + **Conflict Copy**, evolving to client-side 3-way merge over the same **Revision** protocol.
+- **Per-platform portability**:
+  - On desktop: **Notes** stored as real `.md` files in a user-chosen folder, editable externally.
+  - On Android: **Notes** stored as real `.md` files in the app's private folder (without direct external access).
 
-## Fora do Escopo (Non-Goals — v1)
+## Out of Scope (Non-Goals — v1)
 
-- Anexos e arquivos binários (imagens, PDFs e endpoint dedicado de blobs).
-- Graph view, canvas visual e sistema de plugins ou temas customizados.
-- Criptografia ponta-a-ponta (E2E / servidor zero-knowledge).
-- Suporte multi-user, cadastro público de contas ou colaboração em tempo real multi-cursor.
-- Acesso a pastas externas do usuário no Android (via Scoped Storage / SAF).
-- Cliente web independente (fora do escopo do v1).
+- Attachments and binary files (images, PDFs, and a dedicated blob endpoint).
+- Graph view, visual canvas, and plugin or custom theme systems.
+- End-to-end encryption (E2E / zero-knowledge server).
+- Multi-user support, public account registration, or real-time multi-cursor collaboration.
+- Access to external user folders on Android (via Scoped Storage / SAF).
+- Standalone web client (out of scope for v1).
 
-## Decisões-Chave
+## Key Decisions
 
-- Arquivos `.md` reais são a fonte da verdade ([ADR-0001](../adr/0001-markdown-files-as-source-of-truth.md)).
-- Clientes **Electron** (desktop) e **Capacitor** (Android) sobre um núcleo compartilhado em TypeScript ([ADR-0002](../adr/0002-electron-and-capacitor-shells.md)).
-- Protocolo próprio baseado em **Revisão**, hash e **Base Snapshot**, com 3-way merge no cliente ([ADR-0003](../adr/0003-revision-hash-sync-with-client-3way-merge.md)).
-- Servidor próprio em TypeScript/Bun compilado como binário único, single-user com **Tokens de Dispositivo** e sem E2E no v1 ([ADR-0004](../adr/0004-self-hosted-bun-single-user-sync-server.md)).
+- Real `.md` files are the source of truth ([ADR-0001](../adr/0001-markdown-files-as-source-of-truth.md)).
+- **Electron** (desktop) and **Capacitor** (Android) clients over a shared TypeScript core ([ADR-0002](../adr/0002-electron-and-capacitor-shells.md)).
+- Custom protocol based on **Revision**, hash, and **Base Snapshot**, with client-side 3-way merge ([ADR-0003](../adr/0003-revision-hash-sync-with-client-3way-merge.md)).
+- Custom TypeScript/Bun server compiled as a single binary, single-user with **Device Tokens**, and no E2E in v1 ([ADR-0004](../adr/0004-self-hosted-bun-single-user-sync-server.md)).
 
-## Premissas e Riscos
+## Assumptions and Risks
 
-- **Premissa**: apenas o desktop sofre edições externas feitas fora do aplicativo; no Android, somente o próprio app altera as **Notas**.
-- **Risco — renomeação externa no desktop**: quando um arquivo `.md` é renomeado ou movido fora do aplicativo (VS Code, Git, terminal), o identificador interno pode não ser preservado automaticamente, podendo aparecer como exclusão + criação.
-- **Risco — divergência de comportamento entre plataformas**: WebView do Android e desktop têm diferenças de teclado, IME, lifecycle e desempenho em editores Markdown; validar cedo no aparelho real.
-- **Risco — empacotamento do servidor**: a compilação em binário único do Bun precisa ser validada cedo na plataforma-alvo de hospedagem (ex.: Linux x64/ARM) e com o acesso a banco local.
-- **Risco — evolução de segurança**: sem E2E no v1, a confidencialidade dos dados em trânsito e repouso depende de HTTPS/TLS e da segurança do ambiente self-hosted.
+- **Assumption**: only desktop experiences external edits made outside the app; on Android, only the app itself modifies **Notes**.
+- **Risk — external rename on desktop**: when an `.md` file is renamed or moved outside the app (VS Code, Git, terminal), the internal identifier may not be preserved automatically, potentially appearing as a delete + create.
+- **Risk — cross-platform behavior divergence**: Android WebView and desktop differ in keyboard, IME, lifecycle, and Markdown editor performance; validate early on a real device.
+- **Risk — server packaging**: Bun single-binary compilation needs early validation on the target hosting platform (e.g., Linux x64/ARM) and with local database access.
+- **Risk — security evolution**: without E2E in v1, data confidentiality in transit and at rest depends on HTTPS/TLS and the security of the self-hosted environment.
 
-## Perguntas em Aberto (para `to-spec` / protótipo)
+## Open Questions (for `to-spec` / prototype)
 
-- Qual modo de edição Markdown será o padrão no v1 (*Live Preview* inline vs *Source + Preview*)?
-- Qual stack de interface web compartilhada e índice local será adotada nos clientes?
-- Como o desktop deve classificar renomeações externas (heurística por hash em janela curta vs tratar sempre como exclusão + criação no v1)?
-- Qual será o fluxo exato de emissão, listagem e revogação de **Tokens de Dispositivo** no servidor?
-- Vale prever um campo de envelope versionado de codificação de payload desde o v1 para facilitar uma eventual adição de E2E no futuro?
+- Which Markdown editing mode will be the default in v1 (inline *Live Preview* vs *Source + Preview*)?
+- Which shared web UI stack and local index will be adopted in the clients?
+- How should desktop classify external renames (short-window hash heuristic vs always treating as delete + create in v1)?
+- What will be the exact flow for issuing, listing, and revoking **Device Tokens** on the server?
+- Is it worth including a versioned payload encoding envelope field from v1 onward to ease eventually adding E2E later?

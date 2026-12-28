@@ -1,14 +1,14 @@
-# Electron e Capacitor sobre core TypeScript
+# Electron and Capacitor over a TypeScript core
 
-Para manter o projeto quase integralmente em TypeScript e reduzir atrito com sistema de arquivos no desktop e APIs móveis no Android, decidimos usar **Electron** (desktop) e **Capacitor** (Android) como cascas finas sobre um núcleo TypeScript compartilhado e uma interface `FileSystemAdapter`, em vez de **Tauri v2**.
+To keep the project almost entirely in TypeScript and reduce friction with the filesystem on desktop and mobile APIs on Android, we decided to use **Electron** (desktop) and **Capacitor** (Android) as thin shells over a shared TypeScript core and a `FileSystemAdapter` interface, instead of **Tauri v2**.
 
-## Opções Consideradas
+## Options Considered
 
-- **Tauri v2 (desktop + Android)**: entrega binários menores e menor consumo de RAM com uma única base nativa, mas exige Rust (e Kotlin no mobile) para operações de sistema de arquivos, file watching, permissões e plugins móveis menos maduros, desviando esforço do foco em TypeScript e no motor de sincronização.
+- **Tauri v2 (desktop + Android)**: delivers smaller binaries and lower RAM usage with a single native base, but requires Rust (and Kotlin on mobile) for filesystem operations, file watching, permissions, and less mature mobile plugins, diverting effort from TypeScript and the sync engine.
 
-## Consequências
+## Consequences
 
-- No desktop, acesso a Node.js (`fs`, file watching confiável e índice local) elimina código Rust e permissões complexas para pastas arbitrárias.
-- No Android, o ecossistema maduro do Capacitor cobre bem armazenamento privado, lifecycle e debug quando combinado à decisão de manter as **Notas** no sandbox do app ([ADR-0001](0001-markdown-files-as-source-of-truth.md)).
-- O preço aceito é manter duas cascas finas de plataforma e um pacote desktop maior (~100-150 MB) e com maior consumo de memória em comparação ao Tauri.
-- A abstração `FileSystemAdapter` permite testar o core e o motor de sincronização integralmente em memória ou Node, sem depender das cascas nativas.
+- On desktop, access to Node.js (`fs`, reliable file watching, and local index) eliminates Rust code and complex permissions for arbitrary folders.
+- On Android, Capacitor's mature ecosystem covers private storage, lifecycle, and debugging well when combined with the decision to keep **Notes** in the app sandbox ([ADR-0001](0001-markdown-files-as-source-of-truth.md)).
+- The accepted trade-off is maintaining two thin platform shells and a larger desktop bundle (~100–150 MB) with higher memory usage compared to Tauri.
+- The `FileSystemAdapter` abstraction allows testing the core and sync engine entirely in memory or Node without depending on the native shells.

@@ -1,14 +1,14 @@
-# Arquivos .md reais como fonte da verdade
+# Real `.md` files as the source of truth
 
-Como o **razorbill** precisa servir ao uso pessoal no estilo Obsidian e manter portabilidade real com ferramentas externas (editor de texto, Git, terminal), decidimos armazenar cada **Nota** como um arquivo `.md` real em disco em vez de usar um banco local-first como fonte primária. No desktop o **Vault** fica em uma pasta escolhida pelo usuário; no Android fica na pasta privada (sandbox) do aplicativo, eliminando a necessidade de acesso a pastas externas (SAF / Scoped Storage).
+Because **razorbill** needs to support Obsidian-style personal use and maintain real portability with external tools (text editors, Git, terminal), we decided to store each **Note** as a real `.md` file on disk instead of using a local-first database as the primary store. On desktop, the **Vault** lives in a user-chosen folder; on Android, it lives in the app's private folder (sandbox), eliminating the need for external folder access (SAF / Scoped Storage).
 
-## Opções Consideradas
+## Options Considered
 
-- **Banco local-first (SQLite/IndexedDB) com import/export `.md`**: simplificaria o motor de sincronização (IDs imutáveis e ausência de edições externas), mas quebraria a experiência de abrir a pasta do **Vault** diretamente no VS Code, terminal ou Git no desktop.
-- **Arquivos `.md` em pasta compartilhada também no Android (via SAF)**: permitiria acesso externo no celular, porém introduz atrito severo de permissões, ausência de file watcher nativo confiável e maior necessidade de código Kotlin para um benefício que o usuário não necessita.
+- **Local-first database (SQLite/IndexedDB) with `.md` import/export**: would simplify the sync engine (immutable IDs and no external edits), but would break the experience of opening the **Vault** folder directly in VS Code, terminal, or Git on desktop.
+- **`.md` files in a shared folder on Android as well (via SAF)**: would allow external access on mobile, but introduces severe permission friction, lack of a reliable native file watcher, and more Kotlin code for a benefit the user does not need.
 
-## Consequências
+## Consequences
 
-- Apenas o desktop precisa lidar com detecção de edições externas e conflitos originados fora do app; no Android, todas as mutações passam pelo próprio aplicativo.
-- Um índice local auxiliar ainda é necessário para busca rápida, **Wikilinks**, **Backlinks**, **Tags** e metadados de sincronização (`noteId`, **Revisão**, hash e **Base Snapshot**).
-- Renomeações e movimentações feitas *fora* do aplicativo no desktop podem não preservar a identidade da **Nota** automaticamente sem heurística adicional.
+- Only desktop needs to handle external edit detection and conflicts originating outside the app; on Android, all mutations go through the app itself.
+- An auxiliary local index is still needed for fast search, **Wikilinks**, **Backlinks**, **Tags**, and sync metadata (`noteId`, **Revision**, hash, and **Base Snapshot**).
+- Renames and moves performed *outside* the app on desktop may not preserve the **Note** identity automatically without additional heuristics.

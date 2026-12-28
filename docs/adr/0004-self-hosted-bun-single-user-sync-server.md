@@ -1,16 +1,16 @@
-# Servidor próprio em Bun, single-user e sem E2E no v1
+# Self-hosted Bun server, single-user, and no E2E in v1
 
-Para garantir sincronização confiável entre desktop e Android mesmo quando os dispositivos não estão online ao mesmo tempo — e para manter o projeto em TypeScript de ponta a ponta com implantação simples — decidimos construir um servidor próprio em **Bun** (mirando compilação em binário único para self-host), **single-user** com **Tokens de Dispositivo** revogáveis e **sem E2E** no v1 (confiando em HTTPS/TLS e autenticação).
+To ensure reliable synchronization between desktop and Android even when devices are not online at the same time — and to keep the project end-to-end TypeScript with simple deployment — we decided to build a custom server in **Bun** (targeting single-binary compilation for self-hosting), **single-user** with revocable **Device Tokens**, and **without E2E** in v1 (relying on HTTPS/TLS and authentication).
 
-## Opções Consideradas
+## Options Considered
 
-- **BYO Storage (S3/R2, WebDAV ou Git)**: elimina código de servidor, mas impõe concorrência mais frágil (sem ordenação transacional simples nem push em tempo real) e dificulta coleta de lixo e manutenção de **Tombstones**.
-- **Peer-to-peer (LAN / WebRTC)**: dispensa infraestrutura central, mas prejudica o uso diário entre desktop fechado e Android na rua por exigir ambos online e lidar com NAT no mobile.
-- **Multi-user com contas**: adiciona cadastro, sessões, isolamento entre usuários e rate limiting antes de o produto servir ao uso pessoal.
-- **Criptografia ponta-a-ponta (E2E) desde o v1**: protege o conteúdo mesmo em hospedagem não confiável, mas exige gestão de chave mestra/recuperação e decisão imediata sobre criptografia de caminhos/nomes de arquivo, com risco de perda irreversível dos dados.
+- **BYO Storage (S3/R2, WebDAV, or Git)**: eliminates server code, but imposes more fragile concurrency (no simple transactional ordering or real-time push) and complicates garbage collection and **Tombstone** maintenance.
+- **Peer-to-peer (LAN / WebRTC)**: avoids central infrastructure, but hurts daily use between a closed desktop and an Android phone on the go by requiring both to be online and dealing with mobile NAT.
+- **Multi-user with accounts**: adds sign-up, sessions, user isolation, and rate limiting before the product even serves personal use.
+- **End-to-end encryption (E2E) from v1**: protects content even on untrusted hosting, but requires master key/recovery management and an immediate decision on path/filename encryption, with risk of irreversible data loss.
 
-## Consequências
+## Consequences
 
-- A autenticação por **Token de Dispositivo** permite revogar um **Dispositivo** perdido individualmente e acompanhar o cursor de sincronização por aparelho.
-- Como o v1 não suporta anexos nem E2E, o servidor fica enxuto (apenas texto Markdown, **Revisões**, cursor, **Tombstones** e tokens) e fácil de depurar.
-- A viabilidade do binário compilado pelo Bun (incluindo banco embutido e arquitetura Linux da hospedagem) deve ser validada cedo durante a implementação.
+- **Device Token** authentication allows revoking a lost **Device** individually and tracking the sync cursor per device.
+- Because v1 does not support attachments or E2E, the server stays lean (only Markdown text, **Revisions**, cursor, **Tombstones**, and tokens) and easy to debug.
+- The viability of the Bun-compiled binary (including the embedded database and Linux hosting architecture) must be validated early during implementation.

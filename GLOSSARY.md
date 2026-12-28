@@ -1,69 +1,69 @@
 # Glossary
 
-Vocabulário canônico de domínio do **razorbill**. Use estes termos em PRDs, specs, ADRs, tickets, testes e código de domínio.
+Canonical domain vocabulary for **razorbill**. Use these terms in PRDs, specs, ADRs, tickets, tests, and domain code.
 
 ## Vault
 
-Coleção única de **Notas** organizadas em uma hierarquia de pastas pertencente ao usuário. É a unidade sincronizada entre todos os **Dispositivos**.
+A single collection of **Notes** organized in a folder hierarchy owned by the user. It is the unit synchronized across all **Devices**.
 
-_Evitar:_ workspace, repositório, caderno, espaço, notebook.
+_Avoid:_ workspace, repository, notebook, space.
 
-## Nota
+## Note
 
-Documento em texto plano Markdown (`.md`) dentro de um **Vault**, identificado de forma estável independentemente de renomeações ou movimentações feitas dentro do aplicativo. É a fonte da verdade do conteúdo do usuário.
+A plain-text Markdown document (`.md`) inside a **Vault**, stably identified regardless of renames or moves performed within the app. It is the source of truth for user content.
 
-_Evitar:_ página, arquivo (quando se referir ao conceito de domínio), documento, card, entry.
+_Avoid:_ page, file (when referring to the domain concept), document, card, entry.
 
-## Revisão
+## Revision
 
-Versão imutável e sequencial de uma **Nota** registrada no servidor de sincronização após uma alteração aceita. Serve como base para detecção de conflitos e sincronização incremental entre **Dispositivos**.
+An immutable, sequential version of a **Note** recorded on the sync server after an accepted change. It serves as the basis for conflict detection and incremental synchronization across **Devices**.
 
-_Evitar:_ commit, versão (quando se referir ao registro sequencial do servidor), snapshot.
+_Avoid:_ commit, version (when referring to the sequential server record), snapshot.
 
 ## Base Snapshot
 
-Último conteúdo confirmado de uma **Nota** que um **Dispositivo** sincronizou com o servidor em determinada **Revisão**. É a referência comum usada para calcular alterações locais e remotas em um merge de três vias.
+The last confirmed content of a **Note** that a **Device** synchronized with the server at a given **Revision**. It is the common reference used to compute local and remote changes in a three-way merge.
 
-_Evitar:_ ancestral, checkpoint, estado anterior, diff base.
+_Avoid:_ ancestor, checkpoint, previous state, diff base.
 
-## Cópia de Conflito
+## Conflict Copy
 
-Nova **Nota** gerada automaticamente quando alterações concorrentes em dois **Dispositivos** não podem ser mescladas de forma segura sem risco de perda de dados. Preserva integralmente a versão divergente para revisão manual do usuário.
+A new **Note** generated automatically when concurrent changes on two **Devices** cannot be merged safely without risk of data loss. It preserves the entire divergent version for manual review by the user.
 
-_Evitar:_ duplicata, branch, fork, arquivo de erro.
+_Avoid:_ duplicate, branch, fork, error file.
 
 ## Tombstone
 
-Registro persistente que marca a exclusão lógica de uma **Nota** para que **Dispositivos** offline reconheçam a remoção ao sincronizar novamente, evitando que a nota seja recriada por engano.
+A persistent record marking the logical deletion of a **Note** so offline **Devices** recognize the removal when syncing again, preventing the note from being accidentally recreated.
 
-_Evitar:_ soft delete flag (no vocabulário de produto), lixeira, registro morto.
+_Avoid:_ soft delete flag (in product vocabulary), trash, dead record.
 
-## Dispositivo
+## Device
 
-Instalação cliente do aplicativo (desktop ou Android) autorizada a sincronizar um **Vault** com o servidor próprio. Mantém sua própria cópia local das **Notas** e um cursor independente de sincronização.
+A client installation of the app (desktop or Android) authorized to sync a **Vault** with the self-hosted server. It maintains its own local copy of the **Notes** and an independent sync cursor.
 
-_Evitar:_ nó, peer, sessão, cliente (quando se referir à instalação registrada).
+_Avoid:_ node, peer, session, client (when referring to the registered installation).
 
-## Token de Dispositivo
+## Device Token
 
-Credencial exclusiva e revogável associada a um único **Dispositivo** para autenticá-lo no servidor de sincronização sem expor ou compartilhar a credencial de outros dispositivos.
+A unique, revocable credential associated with a single **Device** to authenticate it with the sync server without exposing or sharing the credential of other devices.
 
-_Evitar:_ API key global, senha, cookie de sessão.
+_Avoid:_ global API key, password, session cookie.
 
 ## Wikilink
 
-Referência interna entre **Notas** escrita diretamente no texto Markdown (no formato `[[Destino]]`). Conecta o **Vault** de forma navegável e deve ser mantida coerente quando a nota de destino é renomeada pelo app.
+An internal reference between **Notes** written directly in Markdown text (in the format `[[Target]]`). It connects the **Vault** in a navigable way and must stay coherent when the target note is renamed inside the app.
 
-_Evitar:_ hyperlink (para links internos), tag, menção, âncora.
+_Avoid:_ hyperlink (for internal links), tag, mention, anchor.
 
 ## Backlink
 
-Referência inversa derivada automaticamente pelo índice local indicando quais **Notas** contêm um **Wikilink** apontando para a **Nota** atual.
+An inverse reference derived automatically by the local index indicating which **Notes** contain a **Wikilink** pointing to the current **Note**.
 
-_Evitar:_ link de entrada, referência reversa, citação.
+_Avoid:_ incoming link, reverse reference, citation.
 
 ## Tag
 
-Rótulo livre associado a uma **Nota** (no corpo do Markdown ou em metadados frontmatter) usado para agrupamento e busca transversal fora da hierarquia de pastas.
+A free-form label associated with a **Note** (in the Markdown body or in frontmatter metadata) used for grouping and cross-cutting search outside the folder hierarchy.
 
-_Evitar:_ categoria, pasta virtual, label, hashtag (como termo de domínio).
+_Avoid:_ category, virtual folder, label, hashtag (as a domain term).
