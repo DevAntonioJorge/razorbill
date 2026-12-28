@@ -9,33 +9,16 @@
       "project": ["oxlint-plugin-razorbill/**/*.ts", "scripts/*.mjs"],
     },
     // Scaffolded dependencies reserved for upcoming vertical slices (4-6).
-    "packages/editor": {
-      "ignoreDependencies": ["@razorbill/core"],
-    },
     "packages/ui": {
-      "ignoreDependencies": [
-        "@base-ui/react",
-        "@razorbill/core",
-        "@razorbill/editor",
-        "@tailwindcss/vite",
-        "@types/react",
-        "@types/react-dom",
-        "class-variance-authority",
-        "lucide-react",
-        "react",
-        "react-dom",
-        "zustand",
-      ],
+      "ignoreDependencies": ["@tailwindcss/vite"],
     },
     "apps/desktop": {
       "entry": ["src/index.ts"],
       "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@razorbill/core", "@razorbill/ui"],
     },
     "apps/mobile": {
       "entry": ["src/index.ts"],
       "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@razorbill/core", "@razorbill/ui"],
     },
   },
 }

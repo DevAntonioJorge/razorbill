@@ -72,3 +72,21 @@ export const ConflictResponseSchema = z.object({
   note: ChangeEntrySchema.optional(),
 });
 export type ConflictResponse = z.infer<typeof ConflictResponseSchema>;
+
+export const DeviceStateSchema = z.object({
+  serverUrl: z.string(),
+  deviceId: z.string().min(1),
+  lastCursor: z.number().int().nonnegative(),
+});
+
+export const NoteMetaSchema = z.object({
+  noteId: NoteIdSchema,
+  path: RelativeNotePathSchema,
+  lastSyncedPath: RelativeNotePathSchema.optional(),
+  lastSyncedRev: z.number().int().nonnegative(),
+  lastSyncedHash: z.string().min(1).nullable(),
+  lastLocalHash: z.string().min(1).nullable(),
+  deleted: z.boolean(),
+  baseSnapshot: z.string().nullable(),
+  conflictBaseSnapshot: z.string().nullable().optional(),
+});

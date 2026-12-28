@@ -44,11 +44,13 @@ export interface DeviceState {
 export interface NoteMeta {
   readonly noteId: NoteId;
   readonly path: RelativeNotePath;
+  readonly lastSyncedPath?: RelativeNotePath;
   readonly lastSyncedRev: number;
   readonly lastSyncedHash: string | null;
   readonly lastLocalHash: string | null;
   readonly deleted: boolean;
   readonly baseSnapshot: string | null;
+  readonly conflictBaseSnapshot?: string | null;
 }
 
 export interface MetaStore {

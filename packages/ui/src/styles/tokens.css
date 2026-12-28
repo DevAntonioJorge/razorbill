@@ -108,10 +108,13 @@
   --shadow-modal: 0 20px 50px rgb(0 0 0 / 0.22);
 
   /* Typography — 3 cognitive layers (+ optional editorial serif preset) */
-  --font-ui: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-note: "Plus Jakarta Sans", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-note-serif: "Source Serif 4", ui-serif, Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-ui: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-note:
+    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Geist Variable", "Geist", ui-sans-serif,
+    system-ui, sans-serif;
+  --font-note-serif: "Source Serif 4 Variable", "Source Serif 4", ui-serif, Georgia, serif;
+  --font-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-xs: 11px;
   --text-sm: 12px;
@@ -282,7 +285,7 @@
 
 /* Optional editorial serif preset for future Settings toggle */
 [data-note-font="serif"] {
-  --font-note: var(--font-note-serif);
+  --font-note: "Source Serif 4 Variable", "Source Serif 4", ui-serif, Georgia, serif;
 }
 
 /* Shared accessible keyboard focus ring */
