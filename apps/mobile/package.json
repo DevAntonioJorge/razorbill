@@ -3,14 +3,35 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "vp build",
+    "cap:add:android": "cap add android",
+    "cap:open": "cap open android",
+    "cap:run": "bun run build && cap run android",
+    "cap:sync": "bun run build && cap sync android",
+    "dev": "vp dev",
+    "preview": "vp preview"
+  },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/network": "^9.0.3",
     "@razorbill/core": "workspace:*",
     "@razorbill/editor": "workspace:*",
     "@razorbill/protocol": "workspace:*",
     "@razorbill/ui": "workspace:*",
-    "react": "catalog:"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@types/react": "catalog:"
+    "@capacitor/cli": "^9.2.1",
+    "@tailwindcss/vite": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "tailwindcss": "catalog:"
   }
 }

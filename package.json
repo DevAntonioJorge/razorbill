@@ -14,6 +14,7 @@
       "@types/node": "26.6.12",
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
+      "@vitejs/plugin-react": "6.4.0",
       "@vitest/coverage-v8": "5.1.2",
       "class-variance-authority": "0.7.1",
       "knip": "6.59.0",
@@ -30,7 +31,10 @@
   },
   "type": "module",
   "scripts": {
+    "build:desktop": "bun run --cwd apps/desktop build",
+    "build:mobile": "bun run --cwd apps/mobile build",
     "build:server": "bun run --cwd apps/sync-server build",
+    "build:web": "bun run --cwd apps/web build",
     "check": "vp check",
     "check:coverage": "vp test run --coverage && node scripts/check-diff-coverage.mjs",
     "check:deps": "node scripts/osv-gate.mjs",
@@ -39,11 +43,18 @@
     "check:full": "bun run check:task && bun run check:deps && bun run build:server",
     "check:secrets": "gitleaks dir . --redact --no-banner",
     "check:task": "bun run check:fast && bun run check:floor && bun run knip:check && bun run check:coverage && bun run test:server",
+    "dev:desktop": "bun run --cwd apps/desktop dev",
+    "dev:mobile": "bun run --cwd apps/mobile dev",
+    "dev:server": "RAZORBILL_DB=./razorbill-sync.sqlite bun run apps/sync-server/src/index.ts serve",
+    "dev:web": "bun run --cwd apps/web dev",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
     "knip:check": "knip",
     "lint": "vp lint",
+    "mobile:android": "bun run --cwd apps/mobile cap:open",
+    "mobile:sync": "bun run --cwd apps/mobile cap:sync",
     "prepare": "vp config --hooks --no-agent",
+    "start:desktop": "bun run --cwd apps/desktop start",
     "test": "vp test run",
     "test:server": "bun test apps/sync-server"
   },
@@ -58,5 +69,8 @@
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
-  "packageManager": "bun@1.5.0"
+  "packageManager": "bun@1.5.0",
+  "trustedDependencies": [
+    "electron"
+  ]
 }

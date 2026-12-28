@@ -26,6 +26,7 @@ export default defineConfig({
       "packages/*/src/**/*.test.{ts,tsx}",
       "apps/desktop/src/**/*.test.{ts,tsx}",
       "apps/mobile/src/**/*.test.{ts,tsx}",
+      "apps/web/src/**/*.test.{ts,tsx}",
     ],
     exclude: ["node_modules/**", "dist/**", "dist-electron/**", "apps/sync-server/**"],
     coverage: {
@@ -36,8 +37,18 @@ export default defineConfig({
         "packages/*/src/**/*.{ts,tsx}",
         "apps/desktop/src/**/*.{ts,tsx}",
         "apps/mobile/src/**/*.{ts,tsx}",
+        "apps/web/src/**/*.{ts,tsx}",
       ],
-      exclude: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/index.ts"],
+      exclude: [
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}",
+        "**/index.ts",
+        "apps/desktop/src/electron-main.ts",
+        "apps/desktop/src/electron-preload.ts",
+        "apps/desktop/src/renderer.tsx",
+        "apps/mobile/src/main.tsx",
+        "apps/web/src/main.tsx",
+      ],
     },
   },
   lint: {

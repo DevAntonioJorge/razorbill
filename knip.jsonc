@@ -3,8 +3,6 @@
   "ignoreBinaries": ["gitleaks", "osv-scanner"],
   "workspaces": {
     ".": {
-      // Mirrored direct `vite` dependency required for Bun + Vite+ peer resolution.
-      "ignoreDependencies": ["vite"],
       "entry": ["scripts/*.mjs"],
       "project": ["oxlint-plugin-razorbill/**/*.ts", "scripts/*.mjs"],
     },
@@ -13,12 +11,19 @@
       "ignoreDependencies": ["@tailwindcss/vite"],
     },
     "apps/desktop": {
-      "entry": ["src/index.ts"],
-      "project": ["src/**/*.{ts,tsx}"],
+      "entry": ["src/index.ts", "src/renderer.tsx"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs"],
+      "ignoreDependencies": ["tailwindcss"],
     },
     "apps/mobile": {
-      "entry": ["src/index.ts"],
+      "entry": ["src/index.ts", "src/main.tsx"],
       "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["tailwindcss"],
+    },
+    "apps/web": {
+      "entry": ["src/main.tsx"],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["tailwindcss"],
     },
   },
 }
