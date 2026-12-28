@@ -1,4 +1,4 @@
-import { definePlugin } from "@oxlint/plugins";
+import { definePlugin } from "vite-plus/lint/plugins";
 
 import enforcePackageBoundaries from "./rules/enforce-package-boundaries.ts";
 import noRealTimeWaitInTests from "./rules/no-real-time-wait-in-tests.ts";

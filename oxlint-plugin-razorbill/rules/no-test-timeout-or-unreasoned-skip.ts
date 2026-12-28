@@ -1,4 +1,4 @@
-import { defineRule } from "@oxlint/plugins";
+import { defineRule } from "vite-plus/lint/plugins";
 
 const TEST_ROOTS = new Set(["test", "it", "describe"]);
 const RESTRICTED_METHODS = new Set(["skip", "only"]);

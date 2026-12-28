@@ -5,7 +5,6 @@
     "": {
       "name": "razorbill",
       "devDependencies": {
-        "@oxlint/plugins": "catalog:",
         "@testing-library/react": "^16.3.3",
         "@types/node": "catalog:",
         "@vitest/coverage-v8": "catalog:",
@@ -14,6 +13,7 @@
         "typescript": "catalog:",
         "vite": "catalog:",
         "vite-plus": "catalog:",
+        "vitest": "catalog:",
       },
     },
     "apps/desktop": {
@@ -150,6 +150,10 @@
   "trustedDependencies": [
     "electron",
   ],
+  "overrides": {
+    "vite": "catalog:",
+    "vitest": "catalog:",
+  },
   "catalog": {
     "@base-ui/react": "1.10.0",
     "@oxlint/plugins": "1.99.0",
@@ -169,6 +173,7 @@
     "typescript": "7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0",
+    "vitest": "5.1.2",
     "zod": "4.6.7",
     "zustand": "5.1.1",
   },
