@@ -10,6 +10,8 @@ Single-context (`GLOSSARY.md`, `docs/adr/`, and `docs/prd/` at the repo root, cr
 
 ## Toolchain & Architecture
 
+Read `CONSTRAINTS.md` before writing code. Do not weaken it to make a change pass.
+
 - **Package manager & monorepo:** Bun (`bun@1.5.0`) + Vite+ (`vp`) configured in root `package.json` (`workspaces.catalog`) and `vite.config.ts` (see [ADR-0005](docs/adr/0005-toolchain-vite-plus-bun-and-architecture-conventions.md)).
 - **Checks:** `bun run check` (`vp check`: format, lint, type-check), `bun run knip:check`, `bun run test` (Vitest), `bun run test:server` (`bun test apps/sync-server`), `bun run build:server`.
 - **Zero-warning lint:** every rule is `error` or `off`. Suppressions must state why (`-- reason` or comment above).

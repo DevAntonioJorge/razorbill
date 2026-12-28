@@ -28,6 +28,17 @@ export default defineConfig({
       "apps/mobile/src/**/*.test.{ts,tsx}",
     ],
     exclude: ["node_modules/**", "dist/**", "dist-electron/**", "apps/sync-server/**"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "lcov"],
+      reportsDirectory: "coverage",
+      include: [
+        "packages/*/src/**/*.{ts,tsx}",
+        "apps/desktop/src/**/*.{ts,tsx}",
+        "apps/mobile/src/**/*.{ts,tsx}",
+      ],
+      exclude: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/index.ts"],
+    },
   },
   lint: {
     ignorePatterns,
