@@ -1,70 +1,71 @@
-import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
 
+import {
+  buildDesktopCsp,
+  createVaultSessionManager,
+  isAllowedExternalUrl,
+  isAllowedNavigationUrl,
+  readLastVaultPath,
+  resolveDevServerUrl,
+} from "./electron-helpers.ts";
+import { IPC_CHANNELS } from "./ipc-contract.ts";
 import {
   broadcastVaultChanges,
   createDesktopSession,
   createMainWindowOptions,
   registerDesktopIpcHandlers,
-  type DesktopSession,
 } from "./main.ts";
 
 const LAST_VAULT_FILENAME = "last-vault.json";
 
-let activeSession: DesktopSession | null = null;
 let mainWindow: BrowserWindow | null = null;
 
-const getLastVaultConfigPath = (): string =>
-  path.join(app.getPath("userData"), LAST_VAULT_FILENAME);
+const getAppPaths = () => {
+  const appRoot = app.getAppPath();
+  return {
+    preloadPath: path.join(appRoot, "dist-electron", "preload.cjs"),
+    indexHtmlPath: path.join(appRoot, "dist", "index.html"),
+    lastVaultConfigPath: path.join(app.getPath("userData"), LAST_VAULT_FILENAME),
+  };
+};
 
-const readLastVaultPath = async (): Promise<string | null> => {
-  try {
-    const raw = await readFile(getLastVaultConfigPath(), "utf8");
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "vaultRoot" in parsed &&
-      typeof parsed.vaultRoot === "string" &&
-      parsed.vaultRoot.length > 0
-    ) {
-      return parsed.vaultRoot;
+const sessionManager = createVaultSessionManager({
+  userDataDir: "",
+  configPath: "",
+  createSession: createDesktopSession,
+  onChanges: (events) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      broadcastVaultChanges(mainWindow.webContents, events);
     }
-    return null;
-  } catch (_error) {
-    return null;
-  }
-};
+  },
+});
 
-const writeLastVaultPath = async (vaultRoot: string): Promise<void> => {
-  await writeFile(getLastVaultConfigPath(), JSON.stringify({ vaultRoot }), "utf8");
-};
+let activeManager = sessionManager;
 
-const stopActiveSession = (): void => {
-  activeSession?.stop();
-  activeSession = null;
-};
-
-const openVaultSession = async (vaultRoot: string): Promise<void> => {
-  stopActiveSession();
-  const session = createDesktopSession({
-    vaultRoot,
-    userDataDir: app.getPath("userData"),
-    onChanges: (events) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        broadcastVaultChanges(mainWindow.webContents, events);
-      }
-    },
+const configureSessionSecurity = (devOrigin: string | null): void => {
+  const cspHeader = buildDesktopCsp(devOrigin);
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        "Content-Security-Policy": [cspHeader],
+      },
+    });
   });
-  activeSession = session;
-  await session.start();
-  await writeLastVaultPath(session.vaultRoot);
+
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
 };
 
-const createWindow = async (): Promise<void> => {
-  const preloadPath = path.join(__dirname, "preload.cjs");
+const createWindow = async (devUrl: URL | null): Promise<void> => {
+  const { preloadPath, indexHtmlPath } = getAppPaths();
+  const appIndexUrl = pathToFileURL(indexHtmlPath).toString();
+  const devOrigin = devUrl ? devUrl.origin : null;
+
   const baseOptions = createMainWindowOptions(preloadPath);
   const window = new BrowserWindow({
     width: 1280,
@@ -76,68 +77,95 @@ const createWindow = async (): Promise<void> => {
   });
   mainWindow = window;
 
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedExternalUrl(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+
+  window.webContents.on("will-navigate", (event, targetUrl) => {
+    if (!isAllowedNavigationUrl(targetUrl, appIndexUrl, devOrigin)) {
+      event.preventDefault();
+    }
+  });
+
   window.on("closed", () => {
     if (mainWindow === window) {
       mainWindow = null;
     }
   });
 
-  const devUrl = process.env.RAZORBILL_DEV_SERVER_URL;
-  const query = activeSession ? { vault: activeSession.vaultRoot } : undefined;
   if (devUrl) {
-    const url = new URL(devUrl);
-    if (query?.vault) {
-      url.searchParams.set("vault", query.vault);
-    }
-    await window.loadURL(url.toString());
+    await window.loadURL(devUrl.toString());
   } else {
-    const htmlPath = path.join(__dirname, "../dist/index.html");
-    await window.loadFile(htmlPath, query ? { query } : undefined);
+    await window.loadFile(indexHtmlPath);
   }
 };
 
 const bootstrap = async (): Promise<void> => {
   await app.whenReady();
 
+  const { lastVaultConfigPath } = getAppPaths();
+  activeManager = createVaultSessionManager({
+    userDataDir: app.getPath("userData"),
+    configPath: lastVaultConfigPath,
+    createSession: createDesktopSession,
+    onChanges: (events) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        broadcastVaultChanges(mainWindow.webContents, events);
+      }
+    },
+  });
+
+  const devUrl = resolveDevServerUrl(process.env.RAZORBILL_DEV_SERVER_URL, app.isPackaged);
+  configureSessionSecurity(devUrl ? devUrl.origin : null);
+
+  ipcMain.handle(IPC_CHANNELS.sessionGetActiveVault, async () => activeManager.getActiveVault());
+
   registerDesktopIpcHandlers(
     ipcMain,
     {
-      showOpenDialog: (options) =>
-        dialog.showOpenDialog({
+      showOpenDialog: (options) => {
+        const dialogOptions = {
           properties: [...options.properties],
           ...(options.title !== undefined ? { title: options.title } : {}),
-        }),
+        };
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          return dialog.showOpenDialog(mainWindow, dialogOptions);
+        }
+        return dialog.showOpenDialog(dialogOptions);
+      },
     },
     {
-      getFs: () => activeSession?.fs ?? null,
-      getMeta: () => activeSession?.meta ?? null,
+      getFs: () => activeManager.getActiveSession()?.fs ?? null,
+      getMeta: () => activeManager.getActiveSession()?.meta ?? null,
       onVaultSelected: async (vaultRoot) => {
-        await openVaultSession(vaultRoot);
+        await activeManager.openVault(vaultRoot);
       },
     },
   );
 
-  const previousVault = await readLastVaultPath();
+  const previousVault = await readLastVaultPath(lastVaultConfigPath);
   if (previousVault) {
     try {
-      await openVaultSession(previousVault);
+      await activeManager.openVault(previousVault);
     } catch (_error) {
       // Previously selected folder may have been moved or deleted; fall back to onboarding.
-      stopActiveSession();
     }
   }
 
-  await createWindow();
+  await createWindow(devUrl);
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      void createWindow();
+      void createWindow(devUrl);
     }
   });
 };
 
 app.on("before-quit", () => {
-  stopActiveSession();
+  activeManager.stop();
 });
 
 app.on("window-all-closed", () => {
@@ -146,4 +174,7 @@ app.on("window-all-closed", () => {
   }
 });
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  console.error("Failed to start razorbill desktop:", error);
+  app.quit();
+});

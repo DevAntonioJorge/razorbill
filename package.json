@@ -45,7 +45,7 @@
     "check:task": "bun run check:fast && bun run check:floor && bun run knip:check && bun run check:coverage && bun run test:server",
     "dev:desktop": "bun run --cwd apps/desktop dev",
     "dev:mobile": "bun run --cwd apps/mobile dev",
-    "dev:server": "RAZORBILL_DB=./razorbill-sync.db bun run apps/sync-server/src/index.ts serve",
+    "dev:server": "RAZORBILL_DB=./razorbill-sync.sqlite bun run apps/sync-server/src/index.ts serve",
     "dev:web": "bun run --cwd apps/web dev",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",

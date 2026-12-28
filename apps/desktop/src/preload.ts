@@ -36,6 +36,7 @@ export const createDesktopPreloadApi = (ipcRenderer: IpcRendererLike): DesktopBr
     deleteNoteMeta: (noteId: NoteId) => ipcRenderer.invoke(IPC_CHANNELS.metaDeleteNoteMeta, noteId),
   },
   pickVault: () => ipcRenderer.invoke(IPC_CHANNELS.dialogPickVault),
+  getActiveVault: () => ipcRenderer.invoke(IPC_CHANNELS.sessionGetActiveVault),
   onVaultChanges: (listener) => {
     const wrapped: IpcRendererListener = (_event, payload) => {
       if (isVaultChangeEventArray(payload)) {

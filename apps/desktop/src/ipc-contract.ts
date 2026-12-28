@@ -23,6 +23,7 @@ export const IPC_CHANNELS = {
   metaSaveNoteMeta: "razorbill:meta:saveNoteMeta",
   metaDeleteNoteMeta: "razorbill:meta:deleteNoteMeta",
   dialogPickVault: "razorbill:dialog:pickVault",
+  sessionGetActiveVault: "razorbill:session:getActiveVault",
   watcherChanges: "razorbill:watcher:changes",
 } as const;
 
@@ -82,6 +83,10 @@ export interface DesktopIpcInvokeMap {
     readonly result: void;
   };
   readonly [IPC_CHANNELS.dialogPickVault]: {
+    readonly args: readonly [];
+    readonly result: string | null;
+  };
+  readonly [IPC_CHANNELS.sessionGetActiveVault]: {
     readonly args: readonly [];
     readonly result: string | null;
   };
@@ -149,6 +154,7 @@ export interface DesktopBridge {
     deleteNoteMeta(noteId: NoteId): Promise<void>;
   };
   pickVault(): Promise<string | null>;
+  getActiveVault?(): Promise<string | null>;
   onVaultChanges(listener: (events: readonly VaultChangeEvent[]) => void): () => void;
 }
 

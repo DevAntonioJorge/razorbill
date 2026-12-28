@@ -14,42 +14,49 @@ declare global {
   }
 }
 
-const bridge = window[DESKTOP_BRIDGE_GLOBAL_KEY];
-if (!bridge) {
-  throw new Error(
-    `Missing window.${DESKTOP_BRIDGE_GLOBAL_KEY} preload bridge. Run this app inside Electron.`,
-  );
-}
-
-const initialVaultPath = new URLSearchParams(window.location.search).get("vault");
-const store = createVaultStore({
-  fs: new IpcFileSystemAdapter(bridge),
-  meta: new IpcMetaStore(bridge),
-  clock: { nowMs: () => Date.now() },
-});
-
-if (initialVaultPath) {
-  void store.getState().loadVault();
-}
-
 const copyWikilink = (wikilink: string): void => {
   if (typeof navigator !== "undefined" && navigator.clipboard) {
     void navigator.clipboard.writeText(wikilink).catch(() => undefined);
   }
 };
 
-const container = document.getElementById("root");
-if (!container) {
-  throw new Error("Missing #root mount element");
-}
+const startRenderer = async (): Promise<void> => {
+  const bridge = window[DESKTOP_BRIDGE_GLOBAL_KEY];
+  if (!bridge) {
+    throw new Error(
+      `Missing window.${DESKTOP_BRIDGE_GLOBAL_KEY} preload bridge. Run this app inside Electron.`,
+    );
+  }
 
-createRoot(container).render(
-  <StrictMode>
-    <DesktopApp
-      store={store}
-      bridge={bridge}
-      initialVaultPath={initialVaultPath}
-      onCopyWikilink={copyWikilink}
-    />
-  </StrictMode>,
-);
+  const initialVaultPath = (await bridge.getActiveVault?.()) ?? null;
+  const store = createVaultStore({
+    fs: new IpcFileSystemAdapter(bridge),
+    meta: new IpcMetaStore(bridge),
+    clock: { nowMs: () => Date.now() },
+  });
+
+  if (initialVaultPath) {
+    await store.getState().loadVault();
+  }
+
+  const container = document.getElementById("root");
+  if (!container) {
+    throw new Error("Missing #root mount element");
+  }
+
+  createRoot(container).render(
+    <StrictMode>
+      <DesktopApp
+        store={store}
+        bridge={bridge}
+        initialVaultPath={initialVaultPath}
+        needsOnboarding={initialVaultPath ? false : undefined}
+        onCopyWikilink={copyWikilink}
+      />
+    </StrictMode>,
+  );
+};
+
+startRenderer().catch((error: unknown) => {
+  console.error("Failed to initialize razorbill renderer:", error);
+});

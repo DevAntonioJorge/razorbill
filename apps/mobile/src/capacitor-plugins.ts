@@ -13,56 +13,58 @@ import {
 import type { CapacitorKeyboardPlugin } from "./ime-controller.ts";
 import type { CapacitorAppPlugin, CapacitorNetworkPlugin } from "./lifecycle-sync.ts";
 
-const toNativeDirectory = (directory: CapacitorDirectory): Directory =>
-  directory === "DATA" ? Directory.Data : Directory.Data;
+const NATIVE_DIRECTORY: Readonly<Record<CapacitorDirectory, Directory>> = {
+  DATA: Directory.Data,
+};
 
-const toNativeEncoding = (encoding: CapacitorEncoding): Encoding =>
-  encoding === "utf8" ? Encoding.UTF8 : Encoding.UTF8;
+const NATIVE_ENCODING: Readonly<Record<CapacitorEncoding, Encoding>> = {
+  utf8: Encoding.UTF8,
+};
 
 const createNativeFilesystem = (): CapacitorFilesystemPlugin => ({
   readFile: (options) =>
     Filesystem.readFile({
       path: options.path,
-      directory: toNativeDirectory(options.directory),
-      encoding: toNativeEncoding(options.encoding),
+      directory: NATIVE_DIRECTORY[options.directory],
+      encoding: NATIVE_ENCODING[options.encoding],
     }),
   writeFile: async (options) => {
     await Filesystem.writeFile({
       path: options.path,
       data: options.data,
-      directory: toNativeDirectory(options.directory),
-      encoding: toNativeEncoding(options.encoding),
+      directory: NATIVE_DIRECTORY[options.directory],
+      encoding: NATIVE_ENCODING[options.encoding],
       ...(options.recursive !== undefined ? { recursive: options.recursive } : {}),
     });
   },
   deleteFile: (options) =>
     Filesystem.deleteFile({
       path: options.path,
-      directory: toNativeDirectory(options.directory),
+      directory: NATIVE_DIRECTORY[options.directory],
     }),
   rename: (options) =>
     Filesystem.rename({
       from: options.from,
       to: options.to,
-      directory: toNativeDirectory(options.directory),
+      directory: NATIVE_DIRECTORY[options.directory],
       ...(options.toDirectory !== undefined
-        ? { toDirectory: toNativeDirectory(options.toDirectory) }
+        ? { toDirectory: NATIVE_DIRECTORY[options.toDirectory] }
         : {}),
     }),
   readdir: (options) =>
     Filesystem.readdir({
       path: options.path,
-      directory: toNativeDirectory(options.directory),
+      directory: NATIVE_DIRECTORY[options.directory],
     }),
   stat: (options) =>
     Filesystem.stat({
       path: options.path,
-      directory: toNativeDirectory(options.directory),
+      directory: NATIVE_DIRECTORY[options.directory],
     }),
   mkdir: (options) =>
     Filesystem.mkdir({
       path: options.path,
-      directory: toNativeDirectory(options.directory),
+      directory: NATIVE_DIRECTORY[options.directory],
       ...(options.recursive !== undefined ? { recursive: options.recursive } : {}),
     }),
 });

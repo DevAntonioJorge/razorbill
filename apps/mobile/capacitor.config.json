@@ -11,8 +11,7 @@
   },
   "plugins": {
     "Keyboard": {
-      "resize": "none",
-      "resizeOnFullScreen": true
+      "resize": "none"
     }
   }
 }

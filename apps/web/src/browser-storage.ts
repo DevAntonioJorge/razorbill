@@ -1,6 +1,7 @@
 import {
   InMemoryFileSystemAdapter,
   InMemoryMetaStore,
+  validateRelativeNotePath,
   type Clock,
   type DeviceState,
   type FileStat,
@@ -12,6 +13,7 @@ import {
 import {
   DeviceStateSchema,
   NoteMetaSchema,
+  err,
   type NoteId,
   type RelativeNotePath,
   type Result,
@@ -23,6 +25,17 @@ const WEB_META_STORAGE_KEY = "razorbill:web:meta:v1";
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+}
+
+interface SerializedVaultEnvelope {
+  readonly version: 1;
+  readonly initialized: true;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+interface ParsedVaultState {
+  readonly initialized: boolean;
+  readonly files: Record<string, string>;
 }
 
 interface SerializedMeta {
@@ -41,39 +54,83 @@ const getDefaultStorage = (): StorageLike | null => {
   }
 };
 
-const readJsonRecord = (storage: StorageLike | null, key: string): Record<string, string> => {
+const safeGetItem = (storage: StorageLike | null, key: string): string | null => {
   if (!storage) {
-    return {};
+    return null;
   }
-  const raw = storage.getItem(key);
-  if (!raw) {
-    return {};
+  try {
+    return storage.getItem(key);
+  } catch (_error) {
+    return null;
+  }
+};
+
+const sanitizeVaultFiles = (rawFiles: object): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const [entryKey, entryValue] of Object.entries(rawFiles)) {
+    if (typeof entryValue !== "string") {
+      continue;
+    }
+    const validated = validateRelativeNotePath(entryKey, "init");
+    if (validated.ok) {
+      out[validated.value] = entryValue;
+    }
+  }
+  return out;
+};
+
+const readVaultState = (storage: StorageLike | null, key: string): ParsedVaultState => {
+  const raw = safeGetItem(storage, key);
+  if (raw === null) {
+    return { initialized: false, files: {} };
   }
   try {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return {};
+      return { initialized: false, files: {} };
     }
-    const out: Record<string, string> = {};
-    for (const [entryKey, entryValue] of Object.entries(parsed)) {
-      if (typeof entryValue === "string") {
-        out[entryKey] = entryValue;
-      }
+    if (
+      "initialized" in parsed &&
+      parsed.initialized === true &&
+      "files" in parsed &&
+      typeof parsed.files === "object" &&
+      parsed.files !== null &&
+      !Array.isArray(parsed.files)
+    ) {
+      return { initialized: true, files: sanitizeVaultFiles(parsed.files) };
     }
-    return out;
+    // Legacy flat Record<string, string> format
+    const files = sanitizeVaultFiles(parsed);
+    return { initialized: Object.keys(files).length > 0, files };
   } catch (_error) {
-    return {};
+    return { initialized: false, files: {} };
   }
 };
 
-const persistSafe = (storage: StorageLike | null, key: string, payload: unknown): void => {
+const createStorageFsError = (targetPath: string, operation: string, cause: unknown): FsError => ({
+  _tag: "FsError",
+  path: targetPath,
+  operation,
+  message:
+    cause instanceof Error
+      ? `Browser storage persistence failed: ${cause.message}`
+      : "Browser storage persistence failed",
+  cause,
+});
+
+const tryPersist = (
+  storage: StorageLike | null,
+  key: string,
+  payload: unknown,
+): { ok: true } | { ok: false; error: unknown } => {
   if (!storage) {
-    return;
+    return { ok: true };
   }
   try {
     storage.setItem(key, JSON.stringify(payload));
-  } catch (_error) {
-    // Ignore quota or privacy-mode storage errors; in-memory state stays authoritative.
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error };
   }
 };
 
@@ -91,7 +148,7 @@ export const DEFAULT_WELCOME_NOTES: Readonly<Record<string, string>> = {
     "- Toggle **Live Preview** and **Source** modes in the top bar",
     "",
     "- [x] Open razorbill in the browser",
-    "- [ ] Connect a self-hosted `razorbill-sync` server (optional)",
+    "- [ ] Export or edit your notes in Markdown",
     "",
   ].join("\n"),
   "Ideas.md": [
@@ -108,6 +165,7 @@ export class BrowserFileSystemAdapter implements FileSystemAdapter {
   readonly #inner: InMemoryFileSystemAdapter;
   readonly #storage: StorageLike | null;
   readonly #storageKey: string;
+  #queue: Promise<void> = Promise.resolve();
 
   constructor(options?: {
     readonly clock?: Clock | undefined;
@@ -117,52 +175,135 @@ export class BrowserFileSystemAdapter implements FileSystemAdapter {
   }) {
     this.#storage = options?.storage === undefined ? getDefaultStorage() : options.storage;
     this.#storageKey = options?.storageKey ?? WEB_VAULT_STORAGE_KEY;
-    const stored = readJsonRecord(this.#storage, this.#storageKey);
-    const hasStored = Object.keys(stored).length > 0;
-    const initialFiles = hasStored ? stored : (options?.seedIfEmpty ?? {});
+    const state = readVaultState(this.#storage, this.#storageKey);
+    const initialFiles = state.initialized
+      ? state.files
+      : sanitizeVaultFiles(options?.seedIfEmpty ?? {});
     this.#inner = new InMemoryFileSystemAdapter({
       ...(options?.clock ? { clock: options.clock } : {}),
       initialFiles,
     });
-    if (!hasStored && Object.keys(initialFiles).length > 0) {
-      persistSafe(this.#storage, this.#storageKey, initialFiles);
+    if (!state.initialized) {
+      const envelope: SerializedVaultEnvelope = {
+        version: 1,
+        initialized: true,
+        files: initialFiles,
+      };
+      tryPersist(this.#storage, this.#storageKey, envelope);
     }
+  }
+
+  #enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(operation, operation);
+    this.#queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  async #snapshot(): Promise<Record<string, string>> {
+    const listResult = await this.#inner.list();
+    const snapshot: Record<string, string> = {};
+    if (!listResult.ok) {
+      return snapshot;
+    }
+    for (const notePath of listResult.value) {
+      const readResult = await this.#inner.read(notePath);
+      if (readResult.ok) {
+        snapshot[notePath] = readResult.value;
+      }
+    }
+    return snapshot;
+  }
+
+  #persistSnapshot(
+    snapshot: Record<string, string>,
+    targetPath: string,
+    operation: string,
+  ): Result<void, FsError> {
+    const envelope: SerializedVaultEnvelope = {
+      version: 1,
+      initialized: true,
+      files: snapshot,
+    };
+    const outcome = tryPersist(this.#storage, this.#storageKey, envelope);
+    if (!outcome.ok) {
+      return err(createStorageFsError(targetPath, operation, outcome.error));
+    }
+    return { ok: true, value: undefined };
   }
 
   read(path: RelativeNotePath, signal?: AbortSignal): Promise<Result<string, FsError>> {
     return this.#inner.read(path, signal);
   }
 
-  async write(
+  write(
     path: RelativeNotePath,
     content: string,
     signal?: AbortSignal,
   ): Promise<Result<void, FsError>> {
-    const result = await this.#inner.write(path, content, signal);
-    if (result.ok) {
-      await this.#persist();
-    }
-    return result;
+    return this.#enqueue(async () => {
+      const previous = await this.#inner.read(path);
+      const result = await this.#inner.write(path, content, signal);
+      if (!result.ok) {
+        return result;
+      }
+      const snapshot = await this.#snapshot();
+      const persisted = this.#persistSnapshot(snapshot, path, "write");
+      if (!persisted.ok) {
+        if (previous.ok) {
+          await this.#inner.write(path, previous.value);
+        } else {
+          await this.#inner.delete(path);
+        }
+        return persisted;
+      }
+      return result;
+    });
   }
 
-  async delete(path: RelativeNotePath, signal?: AbortSignal): Promise<Result<void, FsError>> {
-    const result = await this.#inner.delete(path, signal);
-    if (result.ok) {
-      await this.#persist();
-    }
-    return result;
+  delete(path: RelativeNotePath, signal?: AbortSignal): Promise<Result<void, FsError>> {
+    return this.#enqueue(async () => {
+      const previous = await this.#inner.read(path);
+      const result = await this.#inner.delete(path, signal);
+      if (!result.ok) {
+        return result;
+      }
+      const snapshot = await this.#snapshot();
+      const persisted = this.#persistSnapshot(snapshot, path, "delete");
+      if (!persisted.ok) {
+        if (previous.ok) {
+          await this.#inner.write(path, previous.value);
+        }
+        return persisted;
+      }
+      return result;
+    });
   }
 
-  async move(
+  move(
     from: RelativeNotePath,
     to: RelativeNotePath,
     signal?: AbortSignal,
   ): Promise<Result<void, FsError>> {
-    const result = await this.#inner.move(from, to, signal);
-    if (result.ok) {
-      await this.#persist();
-    }
-    return result;
+    return this.#enqueue(async () => {
+      const previousTo = await this.#inner.read(to);
+      const result = await this.#inner.move(from, to, signal);
+      if (!result.ok) {
+        return result;
+      }
+      const snapshot = await this.#snapshot();
+      const persisted = this.#persistSnapshot(snapshot, to, "move");
+      if (!persisted.ok) {
+        await this.#inner.move(to, from);
+        if (previousTo.ok) {
+          await this.#inner.write(to, previousTo.value);
+        }
+        return persisted;
+      }
+      return result;
+    });
   }
 
   list(signal?: AbortSignal): Promise<Result<readonly RelativeNotePath[], FsError>> {
@@ -175,24 +316,6 @@ export class BrowserFileSystemAdapter implements FileSystemAdapter {
 
   hash(content: string): Promise<string> {
     return this.#inner.hash(content);
-  }
-
-  async #persist(): Promise<void> {
-    if (!this.#storage) {
-      return;
-    }
-    const listResult = await this.#inner.list();
-    if (!listResult.ok) {
-      return;
-    }
-    const snapshot: Record<string, string> = {};
-    for (const notePath of listResult.value) {
-      const readResult = await this.#inner.read(notePath);
-      if (readResult.ok) {
-        snapshot[notePath] = readResult.value;
-      }
-    }
-    persistSafe(this.#storage, this.#storageKey, snapshot);
   }
 }
 
@@ -244,6 +367,7 @@ export class BrowserMetaStore implements MetaStore {
   readonly #storage: StorageLike | null;
   readonly #storageKey: string;
   readonly #ready: Promise<void>;
+  #queue: Promise<void> = Promise.resolve();
 
   constructor(options?: {
     readonly storage?: StorageLike | null | undefined;
@@ -251,8 +375,20 @@ export class BrowserMetaStore implements MetaStore {
   }) {
     this.#storage = options?.storage === undefined ? getDefaultStorage() : options.storage;
     this.#storageKey = options?.storageKey ?? WEB_META_STORAGE_KEY;
-    const initial = parseStoredMeta(this.#storage?.getItem(this.#storageKey) ?? null);
+    const initial = parseStoredMeta(safeGetItem(this.#storage, this.#storageKey));
     this.#ready = this.#hydrate(initial);
+  }
+
+  #enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(async () => {
+      await this.#ready;
+      return operation();
+    });
+    this.#queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   async #hydrate(initial: SerializedMeta): Promise<void> {
@@ -269,10 +405,11 @@ export class BrowserMetaStore implements MetaStore {
     return this.#inner.getDeviceState();
   }
 
-  async saveDeviceState(state: DeviceState): Promise<void> {
-    await this.#ready;
-    await this.#inner.saveDeviceState(state);
-    await this.#persist();
+  saveDeviceState(state: DeviceState): Promise<void> {
+    return this.#enqueue(async () => {
+      await this.#inner.saveDeviceState(state);
+      await this.#persist();
+    });
   }
 
   async getNoteMeta(noteId: NoteId): Promise<NoteMeta | null> {
@@ -285,16 +422,18 @@ export class BrowserMetaStore implements MetaStore {
     return this.#inner.listNoteMeta();
   }
 
-  async saveNoteMeta(meta: NoteMeta): Promise<void> {
-    await this.#ready;
-    await this.#inner.saveNoteMeta(meta);
-    await this.#persist();
+  saveNoteMeta(meta: NoteMeta): Promise<void> {
+    return this.#enqueue(async () => {
+      await this.#inner.saveNoteMeta(meta);
+      await this.#persist();
+    });
   }
 
-  async deleteNoteMeta(noteId: NoteId): Promise<void> {
-    await this.#ready;
-    await this.#inner.deleteNoteMeta(noteId);
-    await this.#persist();
+  deleteNoteMeta(noteId: NoteId): Promise<void> {
+    return this.#enqueue(async () => {
+      await this.#inner.deleteNoteMeta(noteId);
+      await this.#persist();
+    });
   }
 
   async #persist(): Promise<void> {
@@ -306,6 +445,11 @@ export class BrowserMetaStore implements MetaStore {
       this.#inner.listNoteMeta(),
     ]);
     const payload: SerializedMeta = { deviceState, notes };
-    persistSafe(this.#storage, this.#storageKey, payload);
+    const outcome = tryPersist(this.#storage, this.#storageKey, payload);
+    if (!outcome.ok) {
+      throw outcome.error instanceof Error
+        ? outcome.error
+        : new Error("Failed to persist browser metadata");
+    }
   }
 }

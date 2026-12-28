@@ -50,18 +50,55 @@ describe("browser-storage", () => {
     expect(digest).toHaveLength(64);
   });
 
-  it("handles corrupt storage payloads and null storage gracefully", async () => {
-    const corruptStorage: StorageLike = {
-      getItem: () => "{not-valid-json",
+  it("does not resurrect deleted notes when the vault is intentionally emptied", async () => {
+    const storage = createMemoryStorage();
+    const fs1 = new BrowserFileSystemAdapter({
+      storage,
+      seedIfEmpty: { "Welcome.md": "# Hello" },
+    });
+    await fs1.delete("Welcome.md");
+
+    const fs2 = new BrowserFileSystemAdapter({
+      storage,
+      seedIfEmpty: { "Welcome.md": "# Resurrected" },
+    });
+    expect(await fs2.list()).toEqual({ ok: true, value: [] });
+  });
+
+  it("drops invalid stored path keys and handles throwing storage cleanly", async () => {
+    const badKeysStorage: StorageLike = {
+      getItem: () =>
+        JSON.stringify({
+          version: 1,
+          initialized: true,
+          files: {
+            "../escape.md": "bad",
+            "notes.txt": "bad",
+            "": "bad",
+            "Valid.md": "ok",
+          },
+        }),
+      setItem: () => undefined,
+    };
+    const fsValid = new BrowserFileSystemAdapter({ storage: badKeysStorage });
+    expect(await fsValid.list()).toEqual({ ok: true, value: ["Valid.md"] });
+
+    const throwingGetStorage: StorageLike = {
+      getItem: () => {
+        throw new Error("storage blocked");
+      },
       setItem: () => {
         throw new Error("quota exceeded");
       },
     };
-    const fsCorrupt = new BrowserFileSystemAdapter({
-      storage: corruptStorage,
+    const fsBlocked = new BrowserFileSystemAdapter({
+      storage: throwingGetStorage,
       seedIfEmpty: DEFAULT_WELCOME_NOTES,
     });
-    expect((await fsCorrupt.list()).ok).toBe(true);
+    expect((await fsBlocked.list()).ok).toBe(true);
+    const writeErr = await fsBlocked.write("Fail.md", "body");
+    expect(writeErr.ok).toBe(false);
+    expect(await fsBlocked.read("Fail.md")).toMatchObject({ ok: false });
 
     const fsNull = new BrowserFileSystemAdapter({
       storage: null,
@@ -70,7 +107,7 @@ describe("browser-storage", () => {
     await fsNull.write("B.md", "beta");
     expect(await fsNull.list()).toEqual({ ok: true, value: ["A.md", "B.md"] });
 
-    const metaCorrupt = new BrowserMetaStore({ storage: corruptStorage });
+    const metaCorrupt = new BrowserMetaStore({ storage: throwingGetStorage });
     expect(await metaCorrupt.getDeviceState()).toBeNull();
     expect(await metaCorrupt.listNoteMeta()).toEqual([]);
 
@@ -83,10 +120,18 @@ describe("browser-storage", () => {
     expect((await metaNull.getDeviceState())?.deviceId).toBe("web-null");
   });
 
-  it("persists deviceState and noteMeta across BrowserMetaStore instances", async () => {
+  it("serializes concurrent writes and persists deviceState and noteMeta", async () => {
     const storage = createMemoryStorage();
-    const meta1 = new BrowserMetaStore({ storage });
+    const fs = new BrowserFileSystemAdapter({ storage });
+    await Promise.all([
+      fs.write("One.md", "1"),
+      fs.write("Two.md", "2"),
+      fs.write("Three.md", "3"),
+    ]);
+    const reloaded = new BrowserFileSystemAdapter({ storage });
+    expect(await reloaded.list()).toEqual({ ok: true, value: ["One.md", "Three.md", "Two.md"] });
 
+    const meta1 = new BrowserMetaStore({ storage });
     await meta1.saveDeviceState({
       serverUrl: "http://127.0.0.1:8787",
       deviceId: "web-1",
