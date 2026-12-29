@@ -58,6 +58,7 @@ export {
 } from "./screens/NoteDialogs.tsx";
 export {
   OnboardingScreen,
+  type ConnectionAuthMode,
   type ConnectionConfig,
   type OnboardingScreenProps,
 } from "./screens/OnboardingScreen.tsx";

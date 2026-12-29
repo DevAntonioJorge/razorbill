@@ -4,25 +4,29 @@ import { tags } from "@lezer/highlight";
 
 export const razorbillEditorTheme = EditorView.theme({
   "&": {
+    height: "100%",
     color: "var(--color-text)",
-    backgroundColor: "var(--color-surface)",
+    backgroundColor: "transparent",
     fontFamily: "var(--font-note)",
     fontSize: "var(--text-note)",
     lineHeight: "var(--leading-note)",
   },
   "&.cm-focused": {
-    outline: "2px solid var(--color-focus-ring)",
-    outlineOffset: "2px",
+    outline: "none",
   },
   ".cm-scroller": {
+    height: "100%",
     fontFamily: "inherit",
     lineHeight: "inherit",
     overflow: "auto",
   },
   ".cm-content": {
     caretColor: "var(--color-text)",
-    padding: "var(--spacing-4) 0",
+    minHeight: "100%",
+    width: "100%",
     maxWidth: "var(--container-note)",
+    margin: "0 auto",
+    padding: "var(--spacing-6) var(--spacing-6) var(--spacing-12)",
   },
   "&.cm-rb-mode-live .cm-content": {
     fontFamily: "var(--font-note)",

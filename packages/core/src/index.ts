@@ -63,7 +63,12 @@ export type {
   NoteMeta,
   SyncTransport,
 } from "./ports.ts";
-export { HttpSyncTransport, type HttpSyncTransportOptions } from "./sync/http-transport.ts";
+export {
+  HttpSyncTransport,
+  authenticateSyncAccount,
+  type AuthenticateSyncAccountOptions,
+  type HttpSyncTransportOptions,
+} from "./sync/http-transport.ts";
 export {
   InMemorySyncServer,
   InMemorySyncTransport,

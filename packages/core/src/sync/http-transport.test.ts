@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { HttpSyncTransport } from "./http-transport.ts";
+import { HttpSyncTransport, authenticateSyncAccount } from "./http-transport.ts";
 
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
@@ -278,5 +278,91 @@ describe("HttpSyncTransport", () => {
     );
     expect(preAborted.ok ? "" : preAborted.error._tag).toBe("AbortedError");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("authenticates accounts via register/login and maps error responses", async () => {
+    const authPayload = {
+      userId: "u-1",
+      email: "dev@example.com",
+      deviceId: "laptop",
+      token: "rzb_tok_1",
+    };
+    const fetchMock = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(jsonResponse(authPayload, 201))
+      .mockResolvedValueOnce(jsonResponse({ error: "invalid_credentials" }, 401))
+      .mockResolvedValueOnce(jsonResponse({ error: "email_exists" }, 409))
+      .mockResolvedValueOnce(jsonResponse({ error: "boom" }, 500))
+      .mockResolvedValueOnce(jsonResponse({ bad: true }, 200))
+      .mockRejectedValueOnce(new TypeError("offline"));
+
+    const okRes = await authenticateSyncAccount({
+      baseUrl: "https://sync.example.com/",
+      mode: "register",
+      email: "dev@example.com",
+      password: "password123",
+      deviceLabel: "laptop",
+      fetch: fetchMock,
+    });
+    expect(okRes).toEqual({ ok: true, value: authPayload });
+
+    const r401 = await authenticateSyncAccount({
+      baseUrl: "https://sync.example.com",
+      mode: "login",
+      email: "dev@example.com",
+      password: "wrongpassword",
+      fetch: fetchMock,
+    });
+    expect(r401.ok ? "" : r401.error._tag).toBe("UnauthorizedError");
+
+    const r409 = await authenticateSyncAccount({
+      baseUrl: "https://sync.example.com",
+      mode: "register",
+      email: "dev@example.com",
+      password: "password123",
+      fetch: fetchMock,
+    });
+    expect(r409.ok ? "" : r409.error).toMatchObject({ _tag: "NetworkError", status: 409 });
+
+    const r500 = await authenticateSyncAccount({
+      baseUrl: "https://sync.example.com",
+      mode: "login",
+      email: "dev@example.com",
+      password: "password123",
+      fetch: fetchMock,
+    });
+    expect(r500.ok ? "" : r500.error).toMatchObject({ _tag: "NetworkError", status: 500 });
+
+    const rBad = await authenticateSyncAccount({
+      baseUrl: "https://sync.example.com",
+      mode: "login",
+      email: "dev@example.com",
+      password: "password123",
+      fetch: fetchMock,
+    });
+    expect(rBad.ok ? "" : rBad.error).toMatchObject({ _tag: "NetworkError", status: 200 });
+
+    const rOffline = await authenticateSyncAccount({
+      baseUrl: "https://sync.example.com",
+      mode: "login",
+      email: "dev@example.com",
+      password: "password123",
+      fetch: fetchMock,
+    });
+    expect(rOffline.ok ? "" : rOffline.error._tag).toBe("NetworkError");
+
+    const controller = new AbortController();
+    controller.abort();
+    const rAborted = await authenticateSyncAccount(
+      {
+        baseUrl: "https://sync.example.com",
+        mode: "login",
+        email: "dev@example.com",
+        password: "password123",
+        fetch: fetchMock,
+      },
+      controller.signal,
+    );
+    expect(rAborted.ok ? "" : rAborted.error._tag).toBe("AbortedError");
   });
 });

@@ -22,6 +22,21 @@ export const HealthResponseSchema = z.object({
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
+export const AuthRequestSchema = z.object({
+  email: z.string().trim().email().max(254),
+  password: z.string().min(8).max(128),
+  deviceLabel: z.string().trim().min(1).max(64).optional(),
+});
+export type AuthRequest = z.infer<typeof AuthRequestSchema>;
+
+export const AuthResponseSchema = z.object({
+  userId: z.string().min(1),
+  email: z.string().email(),
+  deviceId: z.string().min(1),
+  token: z.string().min(1),
+});
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
 export const PutNoteRequestSchema = z.object({
   path: RelativeNotePathSchema,
   baseRev: z.number().int().nonnegative(),

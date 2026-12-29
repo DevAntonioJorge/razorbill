@@ -132,14 +132,14 @@ describe("RazorbillApp", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy [[Alpha]]" }));
     expect(onCopyWikilink).toHaveBeenCalledWith("[[Alpha]]");
 
-    // Rename dialog from Note overflow menu shows Wikilink count preview
+    // Inline rename from Note overflow menu updates path and rewrites Wikilinks
     fireEvent.click(screen.getByRole("button", { name: "Note actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
-    expect(screen.getByRole("status").textContent).toContain("1 Wikilink will be updated");
-    fireEvent.change(screen.getByLabelText("New path"), {
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const headerRenameInput = screen.getByLabelText("Rename Note");
+    fireEvent.change(headerRenameInput, {
       target: { value: "projects/AlphaPrime.md" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Rename & Update Links" }));
+    fireEvent.keyDown(headerRenameInput, { key: "Enter" });
     await waitFor(() => {
       expect(store.getState().activeNotePath).toBe("projects/AlphaPrime.md");
     });
@@ -194,12 +194,11 @@ describe("RazorbillApp", () => {
       expect(store.getState().activeNotePath).toBe("Missing Note.md");
     });
 
-    // Switch sidebar back to Vault tab and test tree context menu
+    // Switch sidebar back to Vault tab and test tree context menu Move to… submenu
     fireEvent.click(screen.getByRole("tab", { name: "Vault" }));
     fireEvent.click(screen.getByRole("button", { name: "More actions for Missing Note" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move to…" }));
-    fireEvent.click(screen.getByRole("option", { name: "projects" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move Note" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "projects" }));
     await waitFor(() => {
       expect(store.getState().activeNotePath).toBe("projects/Missing Note.md");
     });
@@ -313,33 +312,39 @@ describe("RazorbillApp", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /Copy \[\[/ }));
     expect(writeText).toHaveBeenCalledTimes(1);
 
+    // Inline New Folder (no modal)
     fireEvent.click(within(sidebar).getByRole("button", { name: "New Folder" }));
-    fireEvent.change(screen.getByLabelText("Folder path"), { target: { value: "ideas" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create Folder" }));
+    const folderInput = screen.getByLabelText("New folder name");
+    fireEvent.change(folderInput, { target: { value: "ideas" } });
+    fireEvent.keyDown(folderInput, { key: "Enter" });
     expect(store.getState().folders).toContain("ideas");
 
+    // Direct New Note (no modal) + inline header rename
     fireEvent.click(within(sidebar).getByRole("button", { name: "New Note" }));
-    fireEvent.change(screen.getByLabelText("Note title or path"), { target: { value: "Idea 1" } });
-    fireEvent.change(screen.getByLabelText("Folder"), { target: { value: "ideas" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create Note" }));
+    await waitFor(() => {
+      expect(store.getState().activeNotePath).toBe("Untitled.md");
+    });
+    const newNoteRename = screen.getByLabelText("Rename Note");
+    fireEvent.change(newNoteRename, { target: { value: "ideas/Idea 1" } });
+    fireEvent.keyDown(newNoteRename, { key: "Enter" });
     await waitFor(() => {
       expect(store.getState().activeNotePath).toBe("ideas/Idea 1.md");
     });
 
-    // Note overflow menu Move to…
+    // Note overflow menu Move to… submenu (no modal)
     fireEvent.click(screen.getByRole("button", { name: "Note actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Move to…" }));
-    fireEvent.click(screen.getByRole("option", { name: "projects" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move Note" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "projects" }));
     await waitFor(() => {
       expect(store.getState().activeNotePath).toBe("projects/Idea 1.md");
     });
 
-    // Tree menu Rename & Delete
+    // Tree menu inline Rename & Delete
     fireEvent.click(screen.getByRole("button", { name: "More actions for Idea 1" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
-    fireEvent.change(screen.getByLabelText("New path"), { target: { value: "projects/Idea 2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Rename & Update Links" }));
+    const treeRenameInput = screen.getByLabelText("Rename Note");
+    fireEvent.change(treeRenameInput, { target: { value: "projects/Idea 2" } });
+    fireEvent.keyDown(treeRenameInput, { key: "Enter" });
     await waitFor(() => {
       expect(store.getState().activeNotePath).toBe("projects/Idea 2.md");
     });
@@ -372,13 +377,14 @@ describe("RazorbillApp", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open quick actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "New Note" }));
-    expect(screen.getByRole("dialog", { name: "New Note" })).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(store.getState().activeNotePath).toBe("Untitled.md");
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Open quick actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "New Folder" }));
-    expect(screen.getByRole("dialog", { name: "New Folder" })).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText("New folder name")).toBeDefined();
+    fireEvent.keyDown(screen.getByLabelText("New folder name"), { key: "Escape" });
 
     fireEvent.click(screen.getByRole("button", { name: "Open quick actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Daily Note" }));

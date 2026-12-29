@@ -37,7 +37,7 @@ export const InspectorTabs = ({ value, onChange, className }: InspectorTabsProps
   >
     <Tabs.List
       aria-label="Inspector sections"
-      className="flex w-full items-center gap-1 rounded-md bg-transparent p-0.5"
+      className="grid w-full grid-cols-4 gap-0.5 rounded-sm border border-border bg-transparent p-0.5"
     >
       {INSPECTOR_ITEMS.map(({ value: tabValue, label, Icon }) => (
         <Tabs.Tab
@@ -45,9 +45,9 @@ export const InspectorTabs = ({ value, onChange, className }: InspectorTabsProps
           value={tabValue}
           aria-label={label}
           title={label}
-          className="inline-flex h-8 flex-1 items-center justify-center rounded-sm text-muted transition-colors cursor-pointer hover:bg-surface-hover hover:text-text data-[active]:bg-accent-subtle data-[active]:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          className="inline-flex h-7 items-center justify-center rounded-xs text-muted transition-colors cursor-pointer hover:bg-surface-hover hover:text-text data-[active]:bg-accent-subtle data-[active]:text-text data-[active]:shadow-inset-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >
-          <Icon className="h-4 w-4" aria-hidden="true" />
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         </Tabs.Tab>
       ))}
     </Tabs.List>

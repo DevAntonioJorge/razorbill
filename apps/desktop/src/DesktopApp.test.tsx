@@ -119,7 +119,8 @@ describe("DesktopApp", () => {
     emit([event]);
     expect(onVaultChanges).toHaveBeenCalledWith([event]);
 
-    // Configure sync calls /health via HttpSyncTransport
+    // Configure sync via Device Token fallback calls /health + /v1/changes
+    fireEvent.click(screen.getByRole("button", { name: "Use Device Token" }));
     fireEvent.change(screen.getByLabelText("Server URL"), {
       target: { value: "https://sync.example.com" },
     });
@@ -165,6 +166,7 @@ describe("DesktopApp", () => {
 
     render(<DesktopApp store={store} fetchFn={fetchFn} needsOnboarding={true} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Use Device Token" }));
     fireEvent.change(screen.getByLabelText("Server URL"), {
       target: { value: "https://sync.example.com" },
     });
