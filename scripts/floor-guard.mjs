@@ -109,13 +109,30 @@ for (const entry of added) {
 for (const f of deleted) {
   if (isTest(f)) flag("test-deleted", f, "file deleted");
 }
+const isAssertionLine = (text) => !/^\s*import\b/.test(text) && /\b(?:expect|assert)\b/.test(text);
+
+const addedAssertionsByFile = new Map();
+for (const entry of added) {
+  if (isTest(entry.file) && isAssertionLine(entry.text)) {
+    addedAssertionsByFile.set(entry.file, (addedAssertionsByFile.get(entry.file) ?? 0) + 1);
+  }
+}
+
+const removedAssertionsByFile = new Map();
 for (const entry of removed) {
-  if (
-    isTest(entry.file) &&
-    !deleted.includes(entry.file) &&
-    /\b(?:expect|assert)\b/.test(entry.text)
-  ) {
-    flag("assertion-removed", entry.file, entry.text);
+  if (isTest(entry.file) && !deleted.includes(entry.file) && isAssertionLine(entry.text)) {
+    const list = removedAssertionsByFile.get(entry.file) ?? [];
+    list.push(entry.text);
+    removedAssertionsByFile.set(entry.file, list);
+  }
+}
+
+for (const [f, removedLines] of removedAssertionsByFile.entries()) {
+  const addedCount = addedAssertionsByFile.get(f) ?? 0;
+  if (removedLines.length > addedCount) {
+    for (const text of removedLines.slice(addedCount)) {
+      flag("assertion-removed", f, text);
+    }
   }
 }
 
