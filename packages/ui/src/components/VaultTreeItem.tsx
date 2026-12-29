@@ -20,7 +20,7 @@ const itemRowVariants = cva(
   {
     variants: {
       active: {
-        true: "bg-accent-subtle text-accent-ink font-medium",
+        true: "bg-accent-subtle text-accent-ink font-medium shadow-inset-active",
         false: "text-text-secondary hover:bg-surface-hover hover:text-text",
       },
       kind: {
@@ -128,9 +128,12 @@ export const VaultTreeItem = ({
             event.stopPropagation();
             onMenuClick(event);
           }}
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-muted opacity-0 transition-opacity hover:bg-surface hover:text-text group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring cursor-pointer"
+          className={cn(
+            "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-muted transition-opacity hover:bg-surface hover:text-text focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring cursor-pointer",
+            active ? "opacity-100 text-text-secondary" : "opacity-70 group-hover:opacity-100",
+          )}
         >
-          <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          <MoreHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </BaseButton>
       ) : null}
     </div>

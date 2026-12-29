@@ -12,10 +12,28 @@ import type {
 
 import { generateDeviceToken, sha256Hex } from "./crypto.ts";
 
-export const SCHEMA_VERSION = "1";
+export const SCHEMA_VERSION = "2";
+const DEFAULT_USER_ID = "default";
+
+type UserRecord = {
+  readonly id: string;
+  readonly email: string;
+  readonly passwordHash: string;
+  readonly createdAt: number;
+};
+
+type CreateUserOutcome =
+  | {
+      readonly kind: "ok";
+      readonly user: UserRecord;
+      readonly device: DeviceRecord;
+      readonly token: string;
+    }
+  | { readonly kind: "email_exists" };
 
 export type DeviceRecord = {
   readonly id: string;
+  readonly userId: string;
   readonly label: string;
   readonly tokenPrefix: string;
   readonly lastCursor: number;
@@ -37,6 +55,7 @@ export type PutNoteParams = {
   readonly content: string;
   readonly contentHash: string;
   readonly deviceId: string;
+  readonly userId?: string;
 };
 
 export type PutNoteOutcome =
@@ -47,6 +66,7 @@ export type DeleteNoteParams = {
   readonly noteId: string;
   readonly baseRev: number;
   readonly deviceId: string;
+  readonly userId?: string;
 };
 
 export type DeleteNoteOutcome =
@@ -58,6 +78,7 @@ export type GetChangesParams = {
   readonly since: number;
   readonly limit: number;
   readonly deviceId: string;
+  readonly userId?: string;
 };
 
 export type SyncDatabaseOptions = {
@@ -67,7 +88,13 @@ export type SyncDatabaseOptions = {
 export type SyncDatabase = {
   getJournalMode: () => string;
   getSchemaVersion: () => string | null;
-  createDevice: (label: string) => CreatedDeviceToken;
+  createUser: (params: {
+    readonly email: string;
+    readonly passwordHash: string;
+    readonly deviceLabel?: string;
+  }) => CreateUserOutcome;
+  findUserByEmail: (email: string) => UserRecord | null;
+  createDevice: (label: string, userId?: string) => CreatedDeviceToken;
   listDevices: () => DeviceRecord[];
   revokeDevice: (deviceId: string) => DeviceRecord | null;
   authenticateToken: (rawToken: string) => DeviceRecord | null;
@@ -77,8 +104,16 @@ export type SyncDatabase = {
   checkpointAndClose: () => void;
 };
 
+type UserRow = {
+  id: string;
+  email: string;
+  password_hash: string;
+  created_at: number;
+};
+
 type DeviceRow = {
   id: string;
+  user_id: string;
   label: string;
   token_prefix: string;
   last_cursor: number;
@@ -118,8 +153,16 @@ type PragmaJournalModeRow = {
   journal_mode: string;
 };
 
+const toUserRecord = (row: UserRow): UserRecord => ({
+  id: row.id,
+  email: row.email,
+  passwordHash: row.password_hash,
+  createdAt: row.created_at,
+});
+
 const toDeviceRecord = (row: DeviceRow): DeviceRecord => ({
   id: row.id,
+  userId: row.user_id,
   label: row.label,
   tokenPrefix: row.token_prefix,
   lastCursor: row.last_cursor,
@@ -172,8 +215,16 @@ CREATE TABLE IF NOT EXISTS meta (
   value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS devices (
   id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL DEFAULT 'default',
   label TEXT NOT NULL,
   token_prefix TEXT NOT NULL,
   token_hash TEXT NOT NULL UNIQUE,
@@ -184,7 +235,8 @@ CREATE TABLE IF NOT EXISTS devices (
 );
 
 CREATE TABLE IF NOT EXISTS notes (
-  note_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL DEFAULT 'default',
+  note_id TEXT NOT NULL,
   path TEXT NOT NULL,
   current_rev INTEGER NOT NULL,
   deleted INTEGER NOT NULL DEFAULT 0,
@@ -192,11 +244,13 @@ CREATE TABLE IF NOT EXISTS notes (
   encoding TEXT NOT NULL,
   content TEXT,
   updated_at INTEGER NOT NULL,
-  updated_by_device TEXT NOT NULL
+  updated_by_device TEXT NOT NULL,
+  PRIMARY KEY (user_id, note_id)
 );
 
 CREATE TABLE IF NOT EXISTS revisions (
   rev INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL DEFAULT 'default',
   note_id TEXT NOT NULL,
   path TEXT NOT NULL,
   deleted INTEGER NOT NULL,
@@ -207,7 +261,8 @@ CREATE TABLE IF NOT EXISTS revisions (
   created_at INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_revisions_note_id ON revisions(note_id);
+CREATE INDEX IF NOT EXISTS idx_revisions_note_id ON revisions(user_id, note_id);
+CREATE INDEX IF NOT EXISTS idx_revisions_user_rev ON revisions(user_id, rev);
 `;
 
 export const createSyncDatabase = (
@@ -239,19 +294,30 @@ export const createSyncDatabase = (
   const selectJournalMode = db.prepare<PragmaJournalModeRow, []>("PRAGMA journal_mode;");
   const selectMetaValue = db.prepare<MetaRow, [string]>("SELECT value FROM meta WHERE key = ?;");
 
-  const insertDeviceStmt = db.prepare<never, [string, string, string, string, number]>(
-    `INSERT INTO devices (id, label, token_prefix, token_hash, last_cursor, created_at, last_seen_at, revoked_at)
-     VALUES (?, ?, ?, ?, 0, ?, NULL, NULL);`,
+  const insertUserStmt = db.prepare<never, [string, string, string, number]>(
+    `INSERT INTO users (id, email, password_hash, created_at)
+     VALUES (?, ?, ?, ?);`,
+  );
+
+  const selectUserByEmailStmt = db.prepare<UserRow, [string]>(
+    `SELECT id, email, password_hash, created_at
+     FROM users
+     WHERE email = ?;`,
+  );
+
+  const insertDeviceStmt = db.prepare<never, [string, string, string, string, string, number]>(
+    `INSERT INTO devices (id, user_id, label, token_prefix, token_hash, last_cursor, created_at, last_seen_at, revoked_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, NULL, NULL);`,
   );
 
   const selectDeviceByIdStmt = db.prepare<DeviceRow, [string]>(
-    `SELECT id, label, token_prefix, last_cursor, created_at, last_seen_at, revoked_at
+    `SELECT id, user_id, label, token_prefix, last_cursor, created_at, last_seen_at, revoked_at
      FROM devices
      WHERE id = ?;`,
   );
 
   const listDevicesStmt = db.prepare<DeviceRow, []>(
-    `SELECT id, label, token_prefix, last_cursor, created_at, last_seen_at, revoked_at
+    `SELECT id, user_id, label, token_prefix, last_cursor, created_at, last_seen_at, revoked_at
      FROM devices
      ORDER BY created_at ASC, id ASC;`,
   );
@@ -263,7 +329,7 @@ export const createSyncDatabase = (
   );
 
   const selectActiveDeviceByHashStmt = db.prepare<DeviceRow, [string]>(
-    `SELECT id, label, token_prefix, last_cursor, created_at, last_seen_at, revoked_at
+    `SELECT id, user_id, label, token_prefix, last_cursor, created_at, last_seen_at, revoked_at
      FROM devices
      WHERE token_hash = ? AND revoked_at IS NULL;`,
   );
@@ -276,27 +342,27 @@ export const createSyncDatabase = (
     "UPDATE devices SET last_cursor = MAX(last_cursor, ?) WHERE id = ?;",
   );
 
-  const selectNoteStmt = db.prepare<NoteRow, [string]>(
+  const selectNoteStmt = db.prepare<NoteRow, [string, string]>(
     `SELECT note_id, path, current_rev, deleted, content_hash, encoding, content, updated_at, updated_by_device
      FROM notes
-     WHERE note_id = ?;`,
+     WHERE user_id = ? AND note_id = ?;`,
   );
 
   const insertRevisionStmt = db.prepare<
     never,
-    [string, string, number, string | null, PayloadEncoding, string | null, string, number]
+    [string, string, string, number, string | null, PayloadEncoding, string | null, string, number]
   >(
-    `INSERT INTO revisions (note_id, path, deleted, content_hash, encoding, content, device_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+    `INSERT INTO revisions (user_id, note_id, path, deleted, content_hash, encoding, content, device_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
   );
 
   const upsertNoteStmt = db.prepare<
     never,
-    [string, string, number, string, PayloadEncoding, string, number, string]
+    [string, string, string, number, string, PayloadEncoding, string, number, string]
   >(
-    `INSERT INTO notes (note_id, path, current_rev, deleted, content_hash, encoding, content, updated_at, updated_by_device)
-     VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?)
-     ON CONFLICT(note_id) DO UPDATE SET
+    `INSERT INTO notes (user_id, note_id, path, current_rev, deleted, content_hash, encoding, content, updated_at, updated_by_device)
+     VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, note_id) DO UPDATE SET
        path = excluded.path,
        current_rev = excluded.current_rev,
        deleted = 0,
@@ -307,22 +373,23 @@ export const createSyncDatabase = (
        updated_by_device = excluded.updated_by_device;`,
   );
 
-  const tombstoneNoteStmt = db.prepare<never, [number, number, string, string]>(
+  const tombstoneNoteStmt = db.prepare<never, [number, number, string, string, string]>(
     `UPDATE notes
      SET current_rev = ?, deleted = 1, content_hash = NULL, content = NULL, updated_at = ?, updated_by_device = ?
-     WHERE note_id = ?;`,
+     WHERE user_id = ? AND note_id = ?;`,
   );
 
-  const selectRevisionsSinceStmt = db.prepare<RevisionRow, [number, number]>(
+  const selectRevisionsSinceStmt = db.prepare<RevisionRow, [string, number, number]>(
     `SELECT rev, note_id, path, deleted, content_hash, encoding, content, created_at
      FROM revisions
-     WHERE rev > ?
+     WHERE user_id = ? AND rev > ?
      ORDER BY rev ASC
      LIMIT ?;`,
   );
 
   const putNoteTx = db.transaction((params: PutNoteParams): PutNoteOutcome => {
-    const existing = selectNoteStmt.get(params.noteId);
+    const userId = params.userId ?? DEFAULT_USER_ID;
+    const existing = selectNoteStmt.get(userId, params.noteId);
     const currentRev = existing === null ? 0 : existing.current_rev;
 
     if (params.baseRev !== currentRev) {
@@ -334,6 +401,7 @@ export const createSyncDatabase = (
 
     const timestamp = now();
     const insertResult = insertRevisionStmt.run(
+      userId,
       params.noteId,
       params.path,
       0,
@@ -346,6 +414,7 @@ export const createSyncDatabase = (
     const rev = Number(insertResult.lastInsertRowid);
 
     upsertNoteStmt.run(
+      userId,
       params.noteId,
       params.path,
       rev,
@@ -368,7 +437,8 @@ export const createSyncDatabase = (
   });
 
   const deleteNoteTx = db.transaction((params: DeleteNoteParams): DeleteNoteOutcome => {
-    const existing = selectNoteStmt.get(params.noteId);
+    const userId = params.userId ?? DEFAULT_USER_ID;
+    const existing = selectNoteStmt.get(userId, params.noteId);
     if (existing === null) {
       return { kind: "not_found" };
     }
@@ -382,6 +452,7 @@ export const createSyncDatabase = (
 
     const timestamp = now();
     const insertResult = insertRevisionStmt.run(
+      userId,
       params.noteId,
       existing.path,
       1,
@@ -393,7 +464,7 @@ export const createSyncDatabase = (
     );
     const rev = Number(insertResult.lastInsertRowid);
 
-    tombstoneNoteStmt.run(rev, timestamp, params.deviceId, params.noteId);
+    tombstoneNoteStmt.run(rev, timestamp, params.deviceId, userId, params.noteId);
 
     return {
       kind: "ok",
@@ -406,7 +477,8 @@ export const createSyncDatabase = (
   });
 
   const getChangesTx = db.transaction((params: GetChangesParams): ChangesResponse => {
-    const rows = selectRevisionsSinceStmt.all(params.since, params.limit + 1);
+    const userId = params.userId ?? DEFAULT_USER_ID;
+    const rows = selectRevisionsSinceStmt.all(userId, params.since, params.limit + 1);
     const hasMore = rows.length > params.limit;
     const page = hasMore ? rows.slice(0, params.limit) : rows;
     const lastRow = page[page.length - 1];
@@ -421,6 +493,71 @@ export const createSyncDatabase = (
     };
   });
 
+  const createDeviceForUser = (label: string, userId = DEFAULT_USER_ID): CreatedDeviceToken => {
+    const trimmedLabel = label.trim();
+    if (trimmedLabel.length === 0) {
+      throw new Error("Device label must be non-empty");
+    }
+
+    const id = crypto.randomUUID();
+    const generated = generateDeviceToken();
+    const createdAt = now();
+
+    insertDeviceStmt.run(
+      id,
+      userId,
+      trimmedLabel,
+      generated.tokenPrefix,
+      generated.tokenHash,
+      createdAt,
+    );
+
+    return {
+      device: {
+        id,
+        userId,
+        label: trimmedLabel,
+        tokenPrefix: generated.tokenPrefix,
+        lastCursor: 0,
+        createdAt,
+        lastSeenAt: null,
+        revokedAt: null,
+      },
+      token: generated.token,
+    };
+  };
+
+  const createUserTx = db.transaction(
+    (params: {
+      readonly email: string;
+      readonly passwordHash: string;
+      readonly deviceLabel?: string;
+    }): CreateUserOutcome => {
+      const normalizedEmail = params.email.trim().toLowerCase();
+      const existing = selectUserByEmailStmt.get(normalizedEmail);
+      if (existing !== null) {
+        return { kind: "email_exists" };
+      }
+
+      const userId = crypto.randomUUID();
+      const createdAt = now();
+      insertUserStmt.run(userId, normalizedEmail, params.passwordHash, createdAt);
+
+      const createdDevice = createDeviceForUser(params.deviceLabel ?? "default-device", userId);
+      return {
+        kind: "ok",
+        user: {
+          id: userId,
+          email: normalizedEmail,
+          passwordHash: params.passwordHash,
+          createdAt,
+        },
+        device: createdDevice.device,
+        token: createdDevice.token,
+      };
+    },
+  );
+
   return {
     getJournalMode: () => {
       const row = selectJournalMode.get();
@@ -432,31 +569,15 @@ export const createSyncDatabase = (
       return row === null ? null : row.value;
     },
 
-    createDevice: (label: string): CreatedDeviceToken => {
-      const trimmedLabel = label.trim();
-      if (trimmedLabel.length === 0) {
-        throw new Error("Device label must be non-empty");
-      }
+    createUser: (params) => createUserTx.immediate(params),
 
-      const id = crypto.randomUUID();
-      const generated = generateDeviceToken();
-      const createdAt = now();
-
-      insertDeviceStmt.run(id, trimmedLabel, generated.tokenPrefix, generated.tokenHash, createdAt);
-
-      return {
-        device: {
-          id,
-          label: trimmedLabel,
-          tokenPrefix: generated.tokenPrefix,
-          lastCursor: 0,
-          createdAt,
-          lastSeenAt: null,
-          revokedAt: null,
-        },
-        token: generated.token,
-      };
+    findUserByEmail: (email: string): UserRecord | null => {
+      const row = selectUserByEmailStmt.get(email.trim().toLowerCase());
+      return row === null ? null : toUserRecord(row);
     },
+
+    createDevice: (label: string, userId = DEFAULT_USER_ID): CreatedDeviceToken =>
+      createDeviceForUser(label, userId),
 
     listDevices: (): DeviceRecord[] => listDevicesStmt.all().map(toDeviceRecord),
 

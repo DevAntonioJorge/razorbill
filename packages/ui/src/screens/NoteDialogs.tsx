@@ -79,14 +79,8 @@ const DialogFrame = ({ title, icon, onClose, children }: DialogFrameProps) => (
           <span className="text-muted">{icon}</span>
           <h2 className="text-[15px] font-semibold text-text">{title}</h2>
         </div>
-        <Button
-          tone="ghost"
-          size="sm"
-          aria-label="Close dialog"
-          onClick={onClose}
-          className="h-7 w-7 p-0"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
+        <Button tone="ghost" size="icon" aria-label="Close dialog" onClick={onClose}>
+          <X className="h-4 w-4 shrink-0" aria-hidden="true" />
         </Button>
       </div>
       {children}

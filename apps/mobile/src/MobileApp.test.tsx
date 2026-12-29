@@ -261,6 +261,7 @@ describe("MobileApp", () => {
     expect(screen.getByText("Device Setup · Private Sandbox")).toBeDefined();
     expect(screen.queryByLabelText("Local Vault folder")).toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: "Use Device Token" }));
     fireEvent.change(screen.getByLabelText("Server URL"), {
       target: { value: "https://sync.example.com" },
     });
@@ -499,6 +500,7 @@ describe("MobileApp", () => {
 
     const failedConfig = await runtime.configureConnection({
       serverUrl: "https://offline.example.com",
+      authMode: "token",
       token: "rzb_token",
       deviceId: "pixel-8",
     });
@@ -565,6 +567,11 @@ describe("MobileApp", () => {
       .spyOn(globalThis, "fetch")
       .mockRejectedValueOnce(new Error("connection refused"));
     const onboarding = render(<MobileApp store={store} needsOnboarding={true} />);
+    const tokenToggles = onboarding.getAllByRole("button", { name: "Use Device Token" });
+    const lastToggle = tokenToggles[tokenToggles.length - 1];
+    if (lastToggle) {
+      fireEvent.click(lastToggle);
+    }
     const urls = onboarding.getAllByLabelText("Server URL");
     const tokens = onboarding.getAllByLabelText("Device Token");
     const submits = onboarding.getAllByRole("button", { name: "Test & Connect" });
@@ -612,6 +619,7 @@ describe("MobileApp", () => {
 
     const runtimeResult = await runtime.configureConnection({
       serverUrl: "https://sync.example.com",
+      authMode: "token",
       token: "rzb_bad_token",
       deviceId: "pixel-8",
     });
@@ -639,6 +647,7 @@ describe("MobileApp", () => {
       );
 
     render(<MobileApp store={runtime.store} needsOnboarding={true} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use Device Token" }));
     fireEvent.change(screen.getByLabelText("Server URL"), {
       target: { value: "https://sync.example.com" },
     });

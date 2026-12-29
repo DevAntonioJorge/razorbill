@@ -9,6 +9,8 @@ export {
   type TaggedError,
 } from "./result.ts";
 export {
+  AuthRequestSchema,
+  AuthResponseSchema,
   ChangeEntrySchema,
   ChangesResponseSchema,
   ConflictResponseSchema,
@@ -21,6 +23,8 @@ export {
   PutNoteRequestSchema,
   PutNoteResponseSchema,
   RelativeNotePathSchema,
+  type AuthRequest,
+  type AuthResponse,
   type ChangeEntry,
   type ChangesResponse,
   type ConflictResponse,

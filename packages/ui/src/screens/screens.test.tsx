@@ -171,7 +171,10 @@ describe("OnboardingScreen", () => {
       .fn<
         (config: {
           serverUrl: string;
-          token: string;
+          authMode: "login" | "register" | "token";
+          email?: string | undefined;
+          password?: string | undefined;
+          token?: string | undefined;
           deviceId: string;
         }) => Promise<ReturnType<typeof ok<HealthResponse>> | ReturnType<typeof err<SyncError>>>
       >()
@@ -186,11 +189,16 @@ describe("OnboardingScreen", () => {
 
     render(
       <OnboardingScreen
+        initialAuthMode="token"
+        initialServerUrl=""
         onConfigureConnection={onConfigureConnection}
         onConnected={onConnected}
         onContinueOffline={onContinueOffline}
       />,
     );
+
+    // Clear default URL to test empty URL validation
+    fireEvent.change(screen.getByLabelText("Server URL"), { target: { value: "" } });
 
     // Empty submit validates URL and token
     fireEvent.click(screen.getByRole("button", { name: "Test & Connect" }));
@@ -214,7 +222,7 @@ describe("OnboardingScreen", () => {
       target: { value: "https://sync.example.com/" },
     });
     fireEvent.change(tokenInput, { target: { value: "test-token-value" } });
-    fireEvent.change(screen.getByLabelText("Device ID (optional)"), {
+    fireEvent.change(screen.getByLabelText("Device name (optional)"), {
       target: { value: "laptop" },
     });
 
@@ -252,6 +260,7 @@ describe("OnboardingScreen", () => {
     expect(onConnected).toHaveBeenCalledWith(
       {
         serverUrl: "https://sync.example.com",
+        authMode: "token",
         token: "test-token-value",
         deviceId: "laptop",
       },
@@ -262,12 +271,68 @@ describe("OnboardingScreen", () => {
     expect(onContinueOffline).toHaveBeenCalledTimes(1);
   });
 
+  it("supports email/password Sign in and Create account modes", async () => {
+    const health: HealthResponse = {
+      ok: true,
+      runtime: "bun",
+      journalMode: "wal",
+    };
+    const onConfigureConnection = vi
+      .fn()
+      .mockResolvedValueOnce(err({ _tag: "UnauthorizedError", message: "Bad creds" }))
+      .mockResolvedValueOnce(err({ _tag: "NetworkError", status: 409, message: "Exists" }))
+      .mockResolvedValueOnce(ok(health));
+    const onConnected = vi.fn();
+
+    render(
+      <OnboardingScreen onConfigureConnection={onConfigureConnection} onConnected={onConnected} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByText("Enter a valid email address.")).toBeDefined();
+    expect(screen.getByText("Password must be at least 8 characters.")).toBeDefined();
+
+    const passwordInput = screen.getByLabelText<HTMLInputElement>("Password");
+    expect(passwordInput.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(passwordInput.type).toBe("text");
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(passwordInput.type).toBe("password");
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "dev@example.com" } });
+    fireEvent.change(passwordInput, { target: { value: "supersecret123" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("Invalid email or password");
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("already exists");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => {
+      expect(onConnected).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Use Device Token" }));
+    expect(screen.getByLabelText("Device Token")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Use email & password" }));
+    expect(screen.getByLabelText("Email")).toBeDefined();
+  });
+
   it("shows a helpful error when no connection handler is wired", async () => {
     render(<OnboardingScreen initialServerUrl="https://sync.example.com" />);
-    fireEvent.change(screen.getByLabelText("Device Token"), {
-      target: { value: "token-123" },
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "dev@example.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Test & Connect" }));
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "password123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toContain("not configured");
     });

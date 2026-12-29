@@ -1,4 +1,10 @@
-import { HttpSyncTransport, type Clock, type SyncError, type SyncTransport } from "@razorbill/core";
+import {
+  HttpSyncTransport,
+  authenticateSyncAccount,
+  type Clock,
+  type SyncError,
+  type SyncTransport,
+} from "@razorbill/core";
 import type { MarkdownEditorHandle } from "@razorbill/editor";
 import type { HealthResponse, Result } from "@razorbill/protocol";
 import {
@@ -84,7 +90,7 @@ const defaultClock: Clock = {
 const defaultCreateTransport = (config: ConnectionConfig): SyncTransport =>
   new HttpSyncTransport({
     baseUrl: config.serverUrl,
-    token: config.token,
+    token: config.token ?? "",
   });
 
 const verifyAndConfigureConnection = async (
@@ -97,9 +103,11 @@ const verifyAndConfigureConnection = async (
     return healthResult;
   }
 
-  const authCheck = await transport.getChanges(0, 1);
-  if (!authCheck.ok) {
-    return authCheck;
+  if (config.authMode === "token") {
+    const authCheck = await transport.getChanges(0, 1);
+    if (!authCheck.ok) {
+      return authCheck;
+    }
   }
 
   await store.getState().configureSync({
@@ -108,6 +116,33 @@ const verifyAndConfigureConnection = async (
     transport,
   });
   return healthResult;
+};
+
+const resolveAuthAndConfigure = async (
+  store: VaultStore,
+  config: ConnectionConfig,
+  buildTransport: (resolved: ConnectionConfig) => SyncTransport,
+): Promise<Result<HealthResponse, SyncError>> => {
+  let resolvedConfig = config;
+  if (config.authMode === "login" || config.authMode === "register") {
+    const authResult = await authenticateSyncAccount({
+      baseUrl: config.serverUrl,
+      mode: config.authMode,
+      email: config.email ?? "",
+      password: config.password ?? "",
+      deviceLabel: config.deviceId,
+    });
+    if (!authResult.ok) {
+      return authResult;
+    }
+    resolvedConfig = {
+      ...config,
+      token: authResult.value.token,
+      deviceId: authResult.value.deviceId,
+    };
+  }
+  const transport = buildTransport(resolvedConfig);
+  return verifyAndConfigureConnection(store, transport, resolvedConfig);
 };
 
 const formatFallbackSnippet = (snippet: string): string => {
@@ -158,10 +193,8 @@ export const createMobileAppRuntime = (options: MobileAppRuntimeOptions): Mobile
 
   const configureConnection = (
     config: ConnectionConfig,
-  ): Promise<Result<HealthResponse, SyncError>> => {
-    const transport = buildTransport(config);
-    return verifyAndConfigureConnection(store, transport, config);
-  };
+  ): Promise<Result<HealthResponse, SyncError>> =>
+    resolveAuthAndConfigure(store, config, buildTransport);
 
   return {
     fs,
@@ -324,11 +357,7 @@ export class MobileApp extends Component<MobileAppProps, MobileAppState> {
       return this.props.onConfigureConnection(config);
     }
 
-    const transport = new HttpSyncTransport({
-      baseUrl: config.serverUrl,
-      token: config.token,
-    });
-    return verifyAndConfigureConnection(this.props.store, transport, config);
+    return resolveAuthAndConfigure(this.props.store, config, defaultCreateTransport);
   };
 
   private readonly handleToggleMode = (): void => {

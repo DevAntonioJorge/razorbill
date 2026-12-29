@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  AuthResponseSchema,
   ChangesResponseSchema,
   ConflictResponseSchema,
   DeleteNoteResponseSchema,
@@ -641,6 +642,129 @@ describe("sync-server /v1 HTTP API", () => {
       expect(staleRes.status).toBe(409);
     } finally {
       await instance2.stop(true);
+    }
+  });
+
+  it("supports /v1/auth/register, /v1/auth/login, CORS preflight, and isolates vaults per user", async () => {
+    const db = createSyncDatabase(makeTempDbPath(), { now: () => 60_000 });
+    try {
+      const handler = createSyncHandler(db);
+
+      const preflight = await handler(
+        new Request("http://localhost/v1/auth/register", { method: "OPTIONS" }),
+      );
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+
+      // Register user A
+      const regA = await handler(
+        new Request("http://localhost/v1/auth/register", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "Alice@Example.com",
+            password: "strong-password-1",
+            deviceLabel: "alice-laptop",
+          }),
+        }),
+      );
+      expect(regA.status).toBe(201);
+      const authA = AuthResponseSchema.parse(await regA.json());
+      expect(authA.email).toBe("alice@example.com");
+      expect(authA.deviceId).toBe("alice-laptop");
+      expect(authA.token).toMatch(/^rzb_/);
+
+      // Duplicate email rejected with 409
+      const dupRes = await handler(
+        new Request("http://localhost/v1/auth/register", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "alice@example.com",
+            password: "strong-password-1",
+          }),
+        }),
+      );
+      expect(dupRes.status).toBe(409);
+
+      // Login with wrong password -> 401
+      const badLogin = await handler(
+        new Request("http://localhost/v1/auth/login", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "alice@example.com",
+            password: "wrong-password-1",
+          }),
+        }),
+      );
+      expect(badLogin.status).toBe(401);
+
+      // Login with valid password -> 200 and new device token
+      const loginA = await handler(
+        new Request("http://localhost/v1/auth/login", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "alice@example.com",
+            password: "strong-password-1",
+            deviceLabel: "alice-phone",
+          }),
+        }),
+      );
+      expect(loginA.status).toBe(200);
+      const authA2 = AuthResponseSchema.parse(await loginA.json());
+      expect(authA2.userId).toBe(authA.userId);
+      expect(authA2.deviceId).toBe("alice-phone");
+      expect(authA2.token).not.toBe(authA.token);
+
+      // Register user B
+      const regB = await handler(
+        new Request("http://localhost/v1/auth/register", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "bob@example.com",
+            password: "strong-password-2",
+          }),
+        }),
+      );
+      expect(regB.status).toBe(201);
+      const authB = AuthResponseSchema.parse(await regB.json());
+
+      // User A writes a note; User B cannot see it and can use the same noteId independently
+      const putA = await handler(
+        new Request("http://localhost/v1/notes/shared-id", {
+          method: "PUT",
+          headers: authHeaders(authA.token),
+          body: JSON.stringify({
+            path: "secret.md",
+            baseRev: 0,
+            encoding: "plain",
+            content: "Alice private note",
+          }),
+        }),
+      );
+      expect(putA.status).toBe(200);
+
+      const changesB = await handler(
+        new Request("http://localhost/v1/changes?since=0", {
+          headers: { authorization: `Bearer ${authB.token}` },
+        }),
+      );
+      const parsedB = ChangesResponseSchema.parse(await changesB.json());
+      expect(parsedB.changes).toHaveLength(0);
+
+      const changesA2 = await handler(
+        new Request("http://localhost/v1/changes?since=0", {
+          headers: { authorization: `Bearer ${authA2.token}` },
+        }),
+      );
+      const parsedA2 = ChangesResponseSchema.parse(await changesA2.json());
+      expect(parsedA2.changes).toHaveLength(1);
+      expect(parsedA2.changes[0]?.content).toBe("Alice private note");
+    } finally {
+      db.checkpointAndClose();
     }
   });
 });

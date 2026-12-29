@@ -34,6 +34,7 @@ export interface InputFieldProps {
   readonly error?: string | undefined;
   readonly placeholder?: string | undefined;
   readonly type?: string | undefined;
+  readonly autoComplete?: string | undefined;
   readonly id?: string | undefined;
   readonly name?: string | undefined;
   readonly disabled?: boolean | undefined;
@@ -52,6 +53,7 @@ export const InputField = ({
   error,
   placeholder,
   type = "text",
+  autoComplete,
   id,
   name,
   disabled = false,
@@ -75,6 +77,7 @@ export const InputField = ({
         id={id}
         name={name}
         type={type}
+        autoComplete={autoComplete}
         value={value}
         defaultValue={defaultValue}
         placeholder={placeholder}

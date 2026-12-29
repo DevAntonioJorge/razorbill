@@ -1,4 +1,5 @@
 import {
+  AuthResponseSchema,
   ChangesResponseSchema,
   ConflictResponseSchema,
   DeleteNoteResponseSchema,
@@ -8,6 +9,7 @@ import {
   ok,
 } from "@razorbill/protocol";
 import type {
+  AuthResponse,
   ChangesResponse,
   DeleteNoteResponse,
   HealthResponse,
@@ -19,6 +21,81 @@ import type {
 
 import type { AbortedError, NetworkError, SyncError } from "../errors.ts";
 import type { SyncTransport } from "../ports.ts";
+
+export interface AuthenticateSyncAccountOptions {
+  readonly baseUrl: string;
+  readonly mode: "login" | "register";
+  readonly email: string;
+  readonly password: string;
+  readonly deviceLabel?: string | undefined;
+  readonly fetch?: typeof globalThis.fetch | undefined;
+}
+
+export const authenticateSyncAccount = async (
+  options: AuthenticateSyncAccountOptions,
+  signal?: AbortSignal,
+): Promise<Result<AuthResponse, SyncError>> => {
+  if (signal?.aborted) {
+    return err(createAbortedError());
+  }
+
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const endpoint = options.mode === "register" ? "/v1/auth/register" : "/v1/auth/login";
+  const url = `${normalizeBaseUrl(options.baseUrl)}${endpoint}`;
+  const init: RequestInit = {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      email: options.email,
+      password: options.password,
+      ...(options.deviceLabel ? { deviceLabel: options.deviceLabel } : {}),
+    }),
+    ...(signal !== undefined ? { signal } : {}),
+  };
+
+  let response: Response;
+  try {
+    response = await fetchImpl(url, init);
+  } catch (error) {
+    if (isAbortFailure(error, signal)) {
+      return err(createAbortedError(error));
+    }
+    return err(createNetworkError("Sync server network request failed", undefined, error));
+  }
+
+  if (response.status === 401) {
+    return err({ _tag: "UnauthorizedError", message: "Invalid email or password." });
+  }
+  if (response.status === 409) {
+    return err(createNetworkError("An account with this email already exists.", response.status));
+  }
+  if (!response.ok) {
+    return err(
+      createNetworkError(
+        `Authentication failed with status ${String(response.status)}`,
+        response.status,
+      ),
+    );
+  }
+
+  const jsonResult = await readJsonSafely(response, signal);
+  if (!jsonResult.ok) {
+    return jsonResult;
+  }
+
+  const parsed = AuthResponseSchema.safeParse(jsonResult.value);
+  if (!parsed.success) {
+    return err(
+      createNetworkError(
+        "Invalid authentication response payload from sync server",
+        response.status,
+        parsed.error,
+      ),
+    );
+  }
+
+  return ok(parsed.data);
+};
 
 export interface HttpSyncTransportOptions {
   readonly baseUrl: string;

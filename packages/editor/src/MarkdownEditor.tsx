@@ -196,6 +196,12 @@ export class MarkdownEditor extends Component<MarkdownEditorProps> {
   }
 
   override render() {
-    return <div ref={this.setContainerRef} className={this.props.className} />;
+    return (
+      <div
+        ref={this.setContainerRef}
+        style={{ height: "100%", width: "100%" }}
+        className={this.props.className}
+      />
+    );
   }
 }

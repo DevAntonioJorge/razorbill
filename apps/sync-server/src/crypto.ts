@@ -1,6 +1,12 @@
 export const sha256Hex = (input: string): string =>
   new Bun.CryptoHasher("sha256").update(input).digest("hex");
 
+export const hashPassword = (password: string): Promise<string> =>
+  Bun.password.hash(password, { algorithm: "argon2id" });
+
+export const verifyPassword = (password: string, hash: string): Promise<boolean> =>
+  Bun.password.verify(password, hash);
+
 export type GeneratedDeviceToken = {
   readonly token: string;
   readonly tokenPrefix: string;

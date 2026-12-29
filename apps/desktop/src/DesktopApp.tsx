@@ -1,4 +1,9 @@
-import { HttpSyncTransport, type SyncError, type VaultChangeEvent } from "@razorbill/core";
+import {
+  HttpSyncTransport,
+  authenticateSyncAccount,
+  type SyncError,
+  type VaultChangeEvent,
+} from "@razorbill/core";
 import type { HealthResponse, Result } from "@razorbill/protocol";
 import { Button, RazorbillApp, type ConnectionConfig, type VaultStore } from "@razorbill/ui";
 import { Component, useState } from "react";
@@ -116,22 +121,43 @@ export const DesktopApp = ({
   const handleConfigureConnection = async (
     config: ConnectionConfig,
   ): Promise<Result<HealthResponse, SyncError>> => {
+    let token = config.token ?? "";
+    let resolvedDeviceId = config.deviceId;
+
+    if (config.authMode === "login" || config.authMode === "register") {
+      const authResult = await authenticateSyncAccount({
+        baseUrl: config.serverUrl,
+        mode: config.authMode,
+        email: config.email ?? "",
+        password: config.password ?? "",
+        deviceLabel: config.deviceId,
+        ...(fetchFn ? { fetch: fetchFn } : {}),
+      });
+      if (!authResult.ok) {
+        return authResult;
+      }
+      token = authResult.value.token;
+      resolvedDeviceId = authResult.value.deviceId;
+    }
+
     const transport = new HttpSyncTransport({
       baseUrl: config.serverUrl,
-      token: config.token,
+      token,
       ...(fetchFn ? { fetch: fetchFn } : {}),
     });
     const health = await transport.health();
     if (!health.ok) {
       return health;
     }
-    const authCheck = await transport.getChanges(0, 1);
-    if (!authCheck.ok) {
-      return authCheck;
+    if (config.authMode === "token") {
+      const authCheck = await transport.getChanges(0, 1);
+      if (!authCheck.ok) {
+        return authCheck;
+      }
     }
     await store.getState().configureSync({
       serverUrl: config.serverUrl,
-      deviceId: config.deviceId,
+      deviceId: resolvedDeviceId,
       transport,
     });
     return health;
